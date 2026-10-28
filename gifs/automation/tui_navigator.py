@@ -227,6 +227,10 @@ class TuiNavigator:
         if self.child is not None:
             self.child.terminate()
 
+    def close(self) -> None:
+        """Alias of :meth:`terminate` (used by demos/base.py)."""
+        self.terminate()
+
     def enable_key_display(self) -> "TuiNavigator":
         """Enable the key overlay display."""
         if self._key_overlay is not None:

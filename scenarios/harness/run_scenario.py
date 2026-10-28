@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import sys
@@ -65,31 +66,99 @@ def _find_label_json(labels_dir: str) -> str | None:
     return max(matches, key=os.path.getmtime) if matches else None
 
 
-def build_facts(label: dict[str, Any]) -> dict[str, Any]:
-    """Derive the flat fact dict used to fill DAG node templates."""
-    txn = label["net_bought_items"]["account_transactions"][0]
+def _txn_facts(*, txn: dict[str, Any], suffix: str = "") -> dict[str, Any]:
     acct = txn["account"]
-    img = label["raw_img_filepaths"][0]
-    image_stem = Path(img).stem
-    date = label["the_date"].split("T")[0]
-    amount = txn["tendered_amount_out"]
-    amount_str = f"{amount:g}"
-    category = label.get("receipt_category") or ""
-    category_title = ":".join(p.capitalize() for p in category.split(":"))
     return {
-        "image_stem": image_stem,
+        f"currency{suffix}": txn["currency"],
+        f"amount{suffix}": f"{txn['tendered_amount_out']:g}",
+        f"change{suffix}": f"{txn['change_returned']:g}",
+        f"account_bank{suffix}": acct["bank"],
+        f"account_type{suffix}": acct["account_type"],
+    }
+
+
+def _num(value: Any) -> str:
+    return "" if value is None else f"{value:g}"
+
+
+def build_facts(*, label: dict[str, Any]) -> dict[str, Any]:
+    """Derive the flat fact dict used to fill DAG node templates.
+
+    Works for card/cash receipts (``net_bought_items``), split payments (a
+    second transaction -> ``*_2`` facts), returns (``net_returned_items`` ->
+    ``returned_*``) and withdrawals, whose label has NO bought items but a
+    ``withdrawal_metadata`` block (``debited_*``, ``withdrawn_amount``,
+    ``exchange_rate``, fees).  Only what the real label contains is exposed.
+    """
+    img = label["raw_img_filepaths"][0]
+    date = label["the_date"].split("T")[0]
+    category = label.get("receipt_category") or ""
+    shop = label.get("shop_identifier") or {}
+    address = shop.get("address") or {}
+    facts: dict[str, Any] = {
+        "image_stem": Path(img).stem,
         "date": date,
         "the_date": label["the_date"],
-        "currency": txn["currency"],
-        "amount": amount_str,
-        "change": f"{txn['change_returned']:g}",
         "category": category,
-        "category_title": category_title,
-        "account_bank": acct["bank"],
-        "account_type": acct["account_type"],
-        "shop_name": (label.get("shop_identifier") or {}).get("name", ""),
+        "category_title": (
+            ":".join(p.capitalize() for p in category.split(":"))
+            if category
+            else ""
+        ),
+        "shop_name": shop.get("name", ""),
+        "shop_street": address.get("street", ""),
+        "shop_house_nr": address.get("house_nr", ""),
+        "shop_zipcode": address.get("zipcode", ""),
+        "shop_city": address.get("city", ""),
+        "shop_country": address.get("country", ""),
         "tax": f"{label.get('total_tax') or 0:g}",
     }
+
+    bought = label.get("net_bought_items") or {}
+    txns = bought.get("account_transactions") or []
+    facts["n_account_transactions"] = len(txns)
+    if txns:
+        facts.update(_txn_facts(txn=txns[0]))
+    if len(txns) > 1:
+        facts.update(_txn_facts(txn=txns[1], suffix="_2"))
+
+    returned = label.get("net_returned_items") or {}
+    rtxns = returned.get("account_transactions") or []
+    if rtxns:
+        facts["returned_amount"] = _num(
+            abs(rtxns[0]["tendered_amount_out"] - rtxns[0]["change_returned"])
+        )
+        facts["returned_currency"] = rtxns[0]["currency"]
+
+    withdrawal = label.get("withdrawal_metadata")
+    if withdrawal:
+        source = withdrawal["source_account_transaction"]
+        facts.update(
+            {
+                "debited_amount": _num(source["tendered_amount_out"]),
+                "debited_currency": source["currency"],
+                "source_bank": source["account"]["bank"],
+                "source_account_type": source["account"]["account_type"],
+                "withdrawn_amount": _num(withdrawal.get("withdrawn_amount")),
+                "exchange_rate": _num(withdrawal.get("exchange_rate")),
+                "atm_fee": _num(withdrawal.get("atm_operator_fee")),
+                "bank_fee": _num(withdrawal.get("bank_fx_fee")),
+            }
+        )
+        # A withdrawal label has no bought items; expose the source debit as
+        # the primary amount so generic node templates still fill.
+        for key, value in _txn_facts(txn=source).items():
+            facts.setdefault(key, value)
+    return facts
+
+
+def fingerprint(*, facts: dict[str, Any], label: dict[str, Any]) -> str:
+    """Stable id of a run's output; sidecars/videos record it so a changed
+    run turns the media sync test red until they are regenerated."""
+    payload = json.dumps(
+        {"facts": facts, "label": label}, sort_keys=True, separators=(",", ":")
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 def run(manifest: Manifest, base_dir: str | None = None) -> dict[str, Any]:
@@ -138,8 +207,12 @@ def run(manifest: Manifest, base_dir: str | None = None) -> dict[str, Any]:
                 label = json.load(f)
             break
         print(
-            f"  scenario {manifest.id}: attempt {attempt}/{attempts} produced "
-            "no label; retrying" if attempt < attempts else "",
+            (
+                f"  scenario {manifest.id}: attempt"
+                f" {attempt}/{attempts} produced no label; retrying"
+                if attempt < attempts
+                else ""
+            ),
             file=sys.stderr,
         )
 
@@ -151,15 +224,17 @@ def run(manifest: Manifest, base_dir: str | None = None) -> dict[str, Any]:
         )
 
     label_norm = _normalise_paths(label, base_dir)
-    facts = build_facts(label)
+    facts = build_facts(label=label)
 
     return {
         "scenario": manifest.id,
         "title": manifest.title,
         "gif_video": manifest.gif_video,
-        # `facts` + `label` are the deterministic snapshot payload.
+        # `facts` + `label` are the deterministic snapshot payload; the
+        # fingerprint ties recorded media to exactly this run.
         "facts": facts,
         "label": label_norm,
+        "fingerprint": fingerprint(facts=facts, label=label_norm),
     }
 
 

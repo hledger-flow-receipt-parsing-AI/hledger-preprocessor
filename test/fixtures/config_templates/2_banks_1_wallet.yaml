@@ -5,6 +5,7 @@ account_configs:
     bank: triodos
     account_type: checking
     input_csv_filename: "triodos_2025.csv"
+    date_format: dmy  # day-month-year CSV dates; required so 01-03-2025 is never read as 3 January
     csv_column_mapping: [
         ["the_date", "date"],
         ["", ""],
@@ -24,6 +25,7 @@ account_configs:
     bank: ing
     account_type: checking
     input_csv_filename: "ing_2025.csv"
+    date_format: dmy  # day-month-year CSV dates; required so 01-03-2025 is never read as 3 January
     csv_column_mapping: [
         ["the_date", "date"],
         ["tendered_amount_out", "amount"],

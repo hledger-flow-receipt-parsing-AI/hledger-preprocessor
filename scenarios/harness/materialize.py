@@ -46,55 +46,130 @@ def _write_start_journal(root: Path, journal_text: str) -> Path:
     return path
 
 
-def _write_hledger_flow_import_structure(root: Path) -> None:
-    """Create the import/working dirs + rules for triodos + EUR wallet."""
-    working_dir = root / "test_working_dir"
+def _write_import_structure(*, root: Path, config_dict: dict) -> None:
+    """Create the hledger-flow import dirs + rules for EVERY configured account.
 
-    triodos_import = working_dir / "import" / "at" / "triodos" / "checking"
-    for subdir in ["1-in", "2-csv", "3-journal"]:
-        (triodos_import / subdir).mkdir(parents=True, exist_ok=True)
-    (triodos_import / "triodos.rules").write_text(
-        textwrap.dedent(
-            """\
-        # hledger CSV import rules for triodos
-        skip 0
-        fields date, _, amount, _, payee, _, _, description, _
-        date-format %d-%m-%Y
-        currency EUR
-        account1 Assets:Checking:Triodos
+    CSV accounts get ``import/<holder>/<bank>/<type>/<bank>.rules``; wallet /
+    asset accounts get ``<currency>.rules`` and the empty
+    ``asset_transaction_csvs/<holder>/<bank>/<type>/Currency.<CUR>.csv`` that
+    account discovery requires.  Derived from the config, so templates with
+    five wallets (US-2b.3) work without a bespoke copy of this function.
     """
-        )
+    dir_paths = config_dict["dir_paths"]
+    working_dir = root / dir_paths["working_subdir"]
+    assets_dir = working_dir / dir_paths.get(
+        "asset_transaction_csvs_dir", "asset_transaction_csvs"
     )
+    for acc in config_dict["account_configs"]:
+        holder, bank = acc["account_holder"], acc["bank"]
+        account_type, currency = acc["account_type"], acc["base_currency"]
+        import_dir = working_dir / "import" / holder / bank / account_type
+        for subdir in ["1-in", "2-csv", "3-journal"]:
+            (import_dir / subdir).mkdir(parents=True, exist_ok=True)
+        if acc.get("input_csv_filename"):
+            (import_dir / f"{bank}.rules").write_text(
+                textwrap.dedent(
+                    f"""\
+                # hledger CSV import rules for {bank}
+                skip 0
+                fields date, _, amount, _, payee, _, _, description, _
+                date-format %d-%m-%Y
+                currency {currency}
+                account1 Assets:{account_type.capitalize()}:{bank.capitalize()}
+            """
+                )
+            )
+            continue
+        wallet_account = (
+            f"Assets:{bank.capitalize()}:{account_type.capitalize()}:{currency}"
+        )
+        (import_dir / f"{currency.lower()}.rules").write_text(
+            textwrap.dedent(
+                f"""\
+            # hledger CSV import rules for {currency} {bank}
+            skip 0
+            fields date, amount, description
+            date-format %Y-%m-%d
+            currency {currency}
+            account1 {wallet_account}
+        """
+            )
+        )
+        asset_csv = (
+            assets_dir
+            / holder
+            / bank
+            / account_type
+            / f"Currency.{currency}.csv"
+        )
+        asset_csv.parent.mkdir(parents=True, exist_ok=True)
+        asset_csv.write_text(
+            '"currency","account_holder","bank","account_type",'
+            '"date","amount","tendered_amount_out","change_returned"\n'
+        )
 
-    wallet_import = working_dir / "import" / "at" / "wallet" / "physical"
-    for subdir in ["1-in", "2-csv", "3-journal"]:
-        (wallet_import / subdir).mkdir(parents=True, exist_ok=True)
-    (wallet_import / "eur.rules").write_text(
-        textwrap.dedent(
-            """\
-        # hledger CSV import rules for EUR wallet
-        skip 0
-        fields date, amount, description
-        date-format %Y-%m-%d
-        currency EUR
-        account1 Assets:Wallet:Physical:EUR
+
+def check_bank_csv_dates(*, manifest: Manifest, config_dict: dict) -> None:
+    """Fail early when a CSV row would never match the receipt date.
+
+    Parses each ``bank_csv.rows`` date exactly as the pipeline does (dateutil
+    with ``dayfirst`` from the account's ``date_format``) and requires it to be
+    within ``matching_algo.days`` of ``script.date`` — unless the manifest says
+    ``bank_csv.expect_mismatch: true`` (US-2b.10 deliberately posts late).
+
+    This is what silently broke the US-2b.5 demo: without ``date_format`` the
+    row ``01-03-2025`` was read as 3 January, the TUI flagged a mismatch and
+    the scripted driver typed its answers into the wrong fields.
     """
-        )
-    )
+    import csv
+    import io
+    from datetime import date as _date
 
-    wallet_asset_csv = (
-        working_dir
-        / "asset_transaction_csvs"
-        / "at"
-        / "wallet"
-        / "physical"
-        / "Currency.EUR.csv"
+    from dateutil import parser as date_parser
+
+    bank_csv = manifest.fixtures.get("bank_csv")
+    if not bank_csv or bank_csv.get("expect_mismatch"):
+        return
+    csv_accounts = [
+        a for a in config_dict["account_configs"] if a.get("input_csv_filename")
+    ]
+    if not csv_accounts:
+        return
+    acc = csv_accounts[0]
+    if acc["input_csv_filename"] != bank_csv["filename"]:
+        raise ValueError(
+            f"manifest bank_csv.filename {bank_csv['filename']!r} differs from "
+            f"the template's input_csv_filename {acc['input_csv_filename']!r}"
+        )
+    date_format = acc.get("date_format")
+    if date_format not in ("dmy", "mdy"):
+        raise ValueError(
+            "the config template must declare date_format: dmy|mdy for CSV"
+            " accounts so ambiguous dates like 01-03-2025 parse"
+            " deterministically"
+        )
+    mapping = acc.get("csv_column_mapping") or []
+    date_col = next(
+        (i for i, pair in enumerate(mapping) if pair and pair[0] == "the_date"),
+        None,
     )
-    wallet_asset_csv.parent.mkdir(parents=True, exist_ok=True)
-    wallet_asset_csv.write_text(
-        '"currency","account_holder","bank","account_type",'
-        '"date","amount","tendered_amount_out","change_returned"\n'
-    )
+    if date_col is None:
+        return
+    receipt_date = _date.fromisoformat(str(manifest.script["date"]))
+    window = int(config_dict.get("matching_algo", {}).get("days", 2))
+    for row in csv.reader(io.StringIO("\n".join(bank_csv.get("rows", [])))):
+        if not row:
+            continue
+        row_date = date_parser.parse(
+            row[date_col], dayfirst=(date_format == "dmy")
+        ).date()
+        gap = abs((row_date - receipt_date).days)
+        if gap > window:
+            raise ValueError(
+                f"bank CSV row dated {row_date} is {gap} day(s) from the"
+                f" receipt date {receipt_date} (matching window ±{window}); set"
+                " fixtures.bank_csv.expect_mismatch: true if that is intended"
+            )
 
 
 def materialize(manifest: Manifest, base_dir: str) -> dict[str, str]:
@@ -147,8 +222,10 @@ def materialize(manifest: Manifest, base_dir: str) -> dict[str, str]:
     csv_path = _write_bank_csv(root, fixtures["bank_csv"])
     journal_path = _write_start_journal(root, fixtures["starting_journal"])
 
-    # 3. hledger-flow import structure.
-    _write_hledger_flow_import_structure(root)
+    # 3. hledger-flow import structure for every configured account, and
+    #    the CSV-date sanity check that catches unmatchable fixtures early.
+    _write_import_structure(root=root, config_dict=config_dict)
+    check_bank_csv_dates(manifest=manifest, config_dict=config_dict)
 
     # 4. Seed receipt image(s) — NO labels; the run recreates them.
     config: Config = load_config(

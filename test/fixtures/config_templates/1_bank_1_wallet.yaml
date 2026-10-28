@@ -6,6 +6,7 @@ account_configs:
     account_type: checking
     decimal_format: "dot"
     input_csv_filename: "triodos_2025.csv"  # RELATIVE to root_finance_path
+    date_format: dmy  # day-month-year CSV dates; required so 01-03-2025 is never read as 3 January
     # Python field name and hledger field name.
     csv_column_mapping: [
         ["the_date", "date"],

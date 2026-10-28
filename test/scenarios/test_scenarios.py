@@ -39,12 +39,13 @@ if str(REPO_ROOT) not in sys.path:
 # manifest has a golden) and by test_card_receipt_constant_matches_manifest.
 # Set SCENARIO_FORCE_REAL_RUN=1 to run them even under CI.
 _skip_real_run_in_ci = pytest.mark.skipif(
-    bool(os.environ.get("CI")) and not os.environ.get("SCENARIO_FORCE_REAL_RUN"),
+    bool(os.environ.get("CI"))
+    and not os.environ.get("SCENARIO_FORCE_REAL_RUN"),
     reason=(
-        "real pexpect-driven TUI run is env-sensitive on CI; it is the local "
-        "golden generator (scenarios/regenerate.sh). CI enforces no-drift via "
-        "test_dag_sync.py + the CARD_RECEIPT lock. Set SCENARIO_FORCE_REAL_RUN=1 "
-        "to override."
+        "real pexpect-driven TUI run is env-sensitive on CI; it is the local"
+        " golden generator (scenarios/regenerate.sh). CI enforces no-drift via"
+        " test_dag_sync.py + the CARD_RECEIPT lock. Set"
+        " SCENARIO_FORCE_REAL_RUN=1 to override."
     ),
 )
 
@@ -94,18 +95,79 @@ def _get_run(scenario_id):
 
 def _label_field(label: dict, key: str):
     """Resolve an ``expect:`` key against the produced label JSON."""
-    txn = label["net_bought_items"]["account_transactions"][0]
+    bought = label.get("net_bought_items") or {}
+    txns = bought.get("account_transactions") or []
+    txn = txns[0] if txns else None
+    second = txns[1] if len(txns) > 1 else None
+    returned = (label.get("net_returned_items") or {}).get(
+        "account_transactions"
+    ) or []
+    withdrawal = label.get("withdrawal_metadata")
+    shop = label.get("shop_identifier") or {}
+    address = shop.get("address") or {}
+
+    def _acct(t):
+        return {
+            "bank": t["account"]["bank"],
+            "account_type": t["account"]["account_type"],
+        }
+
     if key in ("the_date", "receipt_category", "total_tax"):
         return label.get(key)
     if key == "shop_name":
-        return (label.get("shop_identifier") or {}).get("name")
+        return shop.get("name")
+    if key in (
+        "shop_street",
+        "shop_house_nr",
+        "shop_zipcode",
+        "shop_city",
+        "shop_country",
+    ):
+        return address.get(key[len("shop_") :])
     if key in ("tendered_amount_out", "change_returned", "currency"):
-        return txn.get(key)
+        return txn.get(key) if txn else None
     if key == "account":
-        return {
-            "bank": txn["account"]["bank"],
-            "account_type": txn["account"]["account_type"],
-        }
+        return _acct(txn) if txn else None
+    if key == "n_account_transactions":
+        return len(txns)
+    if key == "amount_2":
+        return second["tendered_amount_out"] if second else None
+    if key == "change_2":
+        return second["change_returned"] if second else None
+    if key == "currency_2":
+        return second["currency"] if second else None
+    if key == "account_2":
+        return _acct(second) if second else None
+    if key == "returned_amount":
+        if not returned:
+            return None
+        return abs(
+            returned[0]["tendered_amount_out"] - returned[0]["change_returned"]
+        )
+    if key in ("exchange_rate", "withdrawn_amount"):
+        return withdrawal.get(key) if withdrawal else None
+    if key == "atm_fee":
+        return withdrawal.get("atm_operator_fee") if withdrawal else None
+    if key == "bank_fee":
+        return withdrawal.get("bank_fx_fee") if withdrawal else None
+    if key == "debited_amount":
+        return (
+            withdrawal["source_account_transaction"]["tendered_amount_out"]
+            if withdrawal
+            else None
+        )
+    if key == "debited_currency":
+        return (
+            withdrawal["source_account_transaction"]["currency"]
+            if withdrawal
+            else None
+        )
+    if key == "source_account":
+        return (
+            _acct(withdrawal["source_account_transaction"])
+            if withdrawal
+            else None
+        )
     raise KeyError(f"Unknown expect key {key!r}")
 
 
@@ -156,6 +218,8 @@ def test_dag_overlay_reflects_run(scenario_id) -> None:
     record, manifest = _get_run(scenario_id)
     from scenarios.harness.derive_dag import derive_nodes_for
 
+    if not manifest.dag.get("node_bindings"):
+        pytest.skip(f"{scenario_id} declares no DAG node bindings")
     derived = derive_nodes_for(manifest)
     assert derived, f"{scenario_id}: no derived DAG nodes"
     for node_id, entry in derived.items():

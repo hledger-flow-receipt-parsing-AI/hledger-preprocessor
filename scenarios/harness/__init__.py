@@ -10,4 +10,6 @@ drift from the real behaviour.
 See ``scenarios/README.md``.
 """
 
-from .manifest import Manifest, load_manifest  # noqa: F401
+from .manifest import Manifest, all_manifests, load_manifest
+
+__all__ = ["Manifest", "all_manifests", "load_manifest"]
