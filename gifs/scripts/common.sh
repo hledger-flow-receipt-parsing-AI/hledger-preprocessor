@@ -170,21 +170,21 @@ is_demo_enabled() {
 
 # ================================ Pre-flight Checks ==========================
 
-check_conda_env() {
-    local expected_env="${1:-hledger_preprocessor}"
-    if [[ "$(python -c 'import sys; print(sys.executable)' 2>/dev/null || echo '')" != */"${expected_env}"/* ]]; then
-        error "Not in the '${expected_env}' conda environment!"
-        warn "Please run: conda activate ${expected_env}"
+check_python_stack() {
+    # Any Python that can import the project stack is fine (conda env, venv,
+    # CI).  Checking the conda env NAME made the scripts machine-specific.
+    if ! python -c 'import hledger_preprocessor, tui_labeller, pexpect' 2>/dev/null; then
+        error "The active python cannot import hledger_preprocessor, tui_labeller and pexpect."
+        warn "Run: gifs/scripts/ensure_tools.sh   (or: conda activate hledger_preprocessor)"
         return 1
     fi
     return 0
 }
 
 check_gifsicle() {
+    # Optional: only GIF optimisation / the themed showcase need it.
     if ! command -v gifsicle >/dev/null 2>&1; then
-        error "gifsicle not found!"
-        warn "Install with: sudo apt install gifsicle"
-        return 1
+        warn "gifsicle not found — GIF optimisation and showcase are skipped (sudo apt install gifsicle)."
     fi
     return 0
 }
@@ -192,18 +192,24 @@ check_gifsicle() {
 check_asciinema() {
     if ! command -v asciinema >/dev/null 2>&1; then
         error "asciinema not found!"
-        warn "Install with: pip install asciinema"
+        warn "Run: gifs/scripts/ensure_tools.sh   (pip install asciinema==2.4.0)"
         return 1
     fi
     return 0
 }
 
+# The asciinema/agg renderer binary; accepted as `agg` or `asciinema-agg`.
+AGG_CMD=""
+
 check_agg() {
-    if ! command -v asciinema-agg >/dev/null 2>&1; then
-        error "asciinema-agg (agg) not found!"
-        warn "The renderer is the asciinema/agg binary, NOT the PyPI 'agg'."
-        warn "Install from https://github.com/asciinema/agg/releases and put it"
-        warn "on your PATH as 'asciinema-agg' (e.g. rename the downloaded binary)."
+    if command -v agg >/dev/null 2>&1; then
+        AGG_CMD="agg"
+    elif command -v asciinema-agg >/dev/null 2>&1; then
+        AGG_CMD="asciinema-agg"
+    else
+        error "agg (asciinema GIF renderer) not found!"
+        warn "The renderer is the asciinema/agg release binary, NOT the PyPI 'agg'."
+        warn "Run: gifs/scripts/ensure_tools.sh   (downloads it to ~/.local/bin)"
         return 1
     fi
     return 0
@@ -223,8 +229,8 @@ run_preflight_checks() {
         debug "Skipping preflight checks (SKIP_PREFLIGHT=1)"
         return 0
     fi
-    check_conda_env || exit 1
-    check_gifsicle || exit 1
+    check_python_stack || exit 1
+    check_gifsicle
     check_asciinema || exit 1
     check_agg || exit 1
     check_ffmpeg || exit 1
@@ -363,8 +369,15 @@ record_demo() {
     # Remove old cast file
     rm -f "$CAST_FILE"
 
+    # Headless, warning-free TUI runs (no TensorFlow/matplotlib window) and
+    # focus markers from the TUI (gifs/automation/markers.py times the receipt
+    # highlights from them).  Exported so the asciinema child inherits them.
+    export HLEDGER_PREPROCESSOR_HEADLESS=1
+    export MPLBACKEND=Agg
+    export TUI_LABELLER_FOCUS_MARKERS=1
+
     # Build the --env list.  Include COVERAGE_PROCESS_START if coverage is on.
-    local env_list="CONFIG_FILEPATH,PYTHONPATH"
+    local env_list="CONFIG_FILEPATH,PYTHONPATH,HLEDGER_PREPROCESSOR_HEADLESS,MPLBACKEND,TUI_LABELLER_FOCUS_MARKERS"
     if [[ "$GIF_COVERAGE_ENABLED" == "true" ]]; then
         env_list="${env_list},COVERAGE_PROCESS_START"
     fi
@@ -432,10 +445,11 @@ generate_themed_gifs() {
 
         log "  Generating ${theme_name}..."
 
-        if asciinema-agg "$CAST_FILE" "$output_file" \
+        if "$AGG_CMD" "$CAST_FILE" "$output_file" \
             --theme "$theme_value" \
             --font-size "$font_size" \
             --renderer resvg \
+            --idle-time-limit "$DEFAULT_IDLE_TIME_LIMIT" \
             --line-height "$line_height" 2>/dev/null; then
             GENERATED_GIFS+=("$output_file")
             debug "    → ${output_file}"
@@ -471,10 +485,14 @@ generate_single_gif() {
 
     log "Generating ${theme_name} GIF..."
 
-    if asciinema-agg "$CAST_FILE" "$OUTPUT_GIF" \
+    # --idle-time-limit is passed EXPLICITLY (same value asciinema recorded
+    # with) so the rendered timeline is deterministic and markers.py can
+    # reproduce it exactly.
+    if "$AGG_CMD" "$CAST_FILE" "$OUTPUT_GIF" \
         --theme "$theme_value" \
         --font-size "$font_size" \
         --renderer resvg \
+        --idle-time-limit "$DEFAULT_IDLE_TIME_LIMIT" \
         --line-height "$line_height"; then
         log "  → ${OUTPUT_GIF}"
         return 0
@@ -504,6 +522,11 @@ create_showcase() {
     # Need at least 2 GIFs for a meaningful showcase
     if [[ ${#GENERATED_GIFS[@]} -lt 2 ]]; then
         debug "Only one GIF generated, skipping showcase"
+        return 0
+    fi
+
+    if ! command -v gifsicle >/dev/null 2>&1; then
+        debug "gifsicle missing, skipping showcase"
         return 0
     fi
 
@@ -542,6 +565,11 @@ optimize_gif() {
     fi
 
     local gif_file="${1:-$OUTPUT_GIF}"
+
+    if ! command -v gifsicle >/dev/null 2>&1; then
+        debug "gifsicle missing, skipping optimisation"
+        return 0
+    fi
 
     log "Optimizing $(basename "$gif_file")..."
     gifsicle -O3 -o "${gif_file}.tmp" "$gif_file" && mv "${gif_file}.tmp" "$gif_file"

@@ -27,7 +27,12 @@ from PIL import Image, ImageDraw, ImageFont
 from typeguard import typechecked
 
 # ─── Configuration ────────────────────────────────────────────────
-FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+# Vendored so rendering is identical on every machine (see
+# gifs/assets/fonts/LICENSE-DejaVu.txt); falls back to the Debian system path.
+_FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+FONT_PATH = str(_FONT_DIR / "DejaVuSansMono.ttf")
+if not Path(FONT_PATH).exists():
+    FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 FONT_SIZE = 16
 CHAR_WIDTH = 10
 CHAR_HEIGHT = 20

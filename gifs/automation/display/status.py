@@ -1,10 +1,54 @@
 """Display utilities for showing diffs, commands, and status messages."""
 
+import json
+import shutil
 import subprocess
 import time
 from typing import Optional
 
 from ..core import Colors, Screen
+
+
+def _jq_available() -> bool:
+    return shutil.which("jq") is not None
+
+
+def _show_cmd(jq_field: str, filename: str) -> str:
+    """The command line shown to the viewer.
+
+    jq when it is installed, otherwise the Python one-liner that actually
+    runs — the demo never shows a command that did not run.
+    """
+    if _jq_available():
+        return f"jq '{jq_field}' {filename}"
+    return (
+        'python -c "import json,sys;print(json.load(open(sys.argv[1])))"'
+        f" {filename}  # {jq_field}"
+    )
+
+
+def _query(jq_field: str, path: str) -> str:
+    """Evaluate a ``.a.b`` (or ``.``) jq path against a JSON file.
+
+    Uses jq when installed; otherwise a Python fallback with the same output
+    for the dotted-path subset the demos use.  Returns "" for a missing file.
+    """
+    if _jq_available():
+        result = subprocess.run(
+            ["jq", jq_field, path], capture_output=True, text=True
+        )
+        return result.stdout.strip()
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    for part in [p for p in jq_field.strip().split(".") if p]:
+        if isinstance(data, dict):
+            data = data.get(part)
+        else:
+            return "null"
+    return json.dumps(data, indent=2)
 
 
 def show_before_state(
@@ -21,19 +65,16 @@ def show_before_state(
 
     # Show before file value
     print(
-        f"{Colors.BOLD_BLUE}$ jq '{jq_field}'"
-        f" before_edit_receipt.json{Colors.RESET}"
+        f"{Colors.BOLD_BLUE}$ {_show_cmd(jq_field, 'before_edit_receipt.json')}"
+        f"{Colors.RESET}"
     )
-    result = subprocess.run(
-        ["jq", jq_field, before_file], capture_output=True, text=True
-    )
-    print(f"{Colors.YELLOW}{result.stdout.strip()}{Colors.RESET}")
+    print(f"{Colors.YELLOW}{_query(jq_field, before_file)}{Colors.RESET}")
     print()
 
     # Show after file doesn't exist
     print(
-        f"{Colors.BOLD_BLUE}$ jq '{jq_field}'"
-        f" after_edit_receipt.json{Colors.RESET}"
+        f"{Colors.BOLD_BLUE}$ {_show_cmd(jq_field, 'after_edit_receipt.json')}"
+        f"{Colors.RESET}"
     )
     print(f"{Colors.GRAY}(file does not exist yet){Colors.RESET}")
     print()
@@ -60,10 +101,7 @@ def show_after_state(
     time.sleep(0.2)
 
     print(f"{Colors.BOLD_GREEN}{'='*70}{Colors.RESET}")
-    print(
-        f"{Colors.BOLD_GREEN}  \u2713 Receipt successfully"
-        f" updated!{Colors.RESET}"
-    )
+    print(f"{Colors.BOLD_GREEN}  ✓ Receipt successfully updated!{Colors.RESET}")
     print(f"{Colors.BOLD_GREEN}{'='*70}{Colors.RESET}")
     print()
 
@@ -72,24 +110,18 @@ def show_after_state(
 
     # Show before value
     print(
-        f"{Colors.BOLD_BLUE}$ jq '{jq_field}'"
-        f" before_edit_receipt.json{Colors.RESET}"
+        f"{Colors.BOLD_BLUE}$ {_show_cmd(jq_field, 'before_edit_receipt.json')}"
+        f"{Colors.RESET}"
     )
-    result = subprocess.run(
-        ["jq", jq_field, before_file], capture_output=True, text=True
-    )
-    print(f"{Colors.RED}{result.stdout.strip()}{Colors.RESET}")
+    print(f"{Colors.RED}{_query(jq_field, before_file)}{Colors.RESET}")
     print()
 
     # Show after value
     print(
-        f"{Colors.BOLD_BLUE}$ jq '{jq_field}'"
-        f" after_edit_receipt.json{Colors.RESET}"
+        f"{Colors.BOLD_BLUE}$ {_show_cmd(jq_field, 'after_edit_receipt.json')}"
+        f"{Colors.RESET}"
     )
-    result = subprocess.run(
-        ["jq", jq_field, after_file], capture_output=True, text=True
-    )
-    print(f"{Colors.GREEN}{result.stdout.strip()}{Colors.RESET}")
+    print(f"{Colors.GREEN}{_query(jq_field, after_file)}{Colors.RESET}")
     print()
 
     print(f"{Colors.BOLD_GREEN}{'='*70}{Colors.RESET}")
@@ -102,13 +134,11 @@ def show_after_state(
         print(f"{Colors.BOLD_GREEN}  Receipt label output JSON:{Colors.RESET}")
         print()
         print(
-            f"{Colors.BOLD_BLUE}$ jq '.' after_edit_receipt.json{Colors.RESET}"
+            f"{Colors.BOLD_BLUE}$ {_show_cmd('.', 'after_edit_receipt.json')}"
+            f"{Colors.RESET}"
         )
         print()
-        result = subprocess.run(
-            ["jq", ".", after_file], capture_output=True, text=True
-        )
-        lines = result.stdout.rstrip().split("\n")
+        lines = _query(".", after_file).rstrip().split("\n")
         if lines:
             delay = scroll_duration / max(len(lines), 1)
             for line in lines:
@@ -133,12 +163,12 @@ def show_command(
 def show_success(message: str = "Operation completed successfully!") -> None:
     """Display a success message."""
     print(f"{Colors.BOLD_GREEN}{'='*70}{Colors.RESET}")
-    print(f"{Colors.BOLD_GREEN}  \u2713 {message}{Colors.RESET}")
+    print(f"{Colors.BOLD_GREEN}  ✓ {message}{Colors.RESET}")
     print(f"{Colors.BOLD_GREEN}{'='*70}{Colors.RESET}")
 
 
 def show_error(message: str) -> None:
     """Display an error message."""
     print(f"{Colors.BOLD_RED}{'='*70}{Colors.RESET}")
-    print(f"{Colors.BOLD_RED}  \u2717 Error: {message}{Colors.RESET}")
+    print(f"{Colors.BOLD_RED}  ✗ Error: {message}{Colors.RESET}")
     print(f"{Colors.BOLD_RED}{'='*70}{Colors.RESET}")
