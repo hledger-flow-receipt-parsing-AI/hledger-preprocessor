@@ -13,6 +13,7 @@ scenarios use other templates this helper should derive it from the config.
 
 from __future__ import annotations
 
+import json
 import shutil
 import textwrap
 from pathlib import Path
@@ -232,8 +233,26 @@ def materialize(manifest: Manifest, base_dir: str) -> dict[str, str]:
         config_path=str(config_path), pre_processed_output_dir=None
     )
     fixtures_dir = REPO_ROOT / "test" / "fixtures" / "receipts"
-    source_files: list[Path] = [fixtures_dir / fixtures["receipt_label_seed"]]
-    seed_receipt_images_only(config=config, source_json_paths=source_files)
+    seed = json.loads(
+        (fixtures_dir / fixtures["receipt_label_seed"]).read_text()
+    )
+    stem = (
+        fixtures.get("receipt_image_stem")
+        or Path(
+            seed.get("raw_img_filepath")
+            or seed.get("raw_img_filepaths", ["receipt.jpg"])[0]
+        ).stem
+    )
+    # The image the TUI labels is named after the manifest's stem so the DAG,
+    # the site's receipt pane and the label JSON all refer to the same file.
+    seed.pop("raw_img_filepath", None)
+    seed["raw_img_filepaths"] = [
+        str(root / "receipt_images_input" / f"{stem}.jpg")
+    ]
+    seed_path = root / "_seed_label.json"
+    seed_path.write_text(json.dumps(seed))
+    seed_receipt_images_only(config=config, source_json_paths=[seed_path])
+    seed_path.unlink()
 
     return {
         "config": str(config_path),
@@ -242,3 +261,30 @@ def materialize(manifest: Manifest, base_dir: str) -> dict[str, str]:
         "csv": str(csv_path),
         "journal": str(journal_path),
     }
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m scenarios.harness.materialize <id> --base-dir DIR`` prints
+    the materialised config path (used by gifs/scripts/record_scenario.sh)."""
+    import argparse
+    import tempfile
+
+    from .manifest import load_manifest
+
+    parser = argparse.ArgumentParser(
+        description="Materialise a scenario's fixtures"
+    )
+    parser.add_argument("scenario")
+    parser.add_argument("--base-dir", default=None)
+    args = parser.parse_args(argv)
+    manifest = load_manifest(args.scenario)
+    base_dir = args.base_dir or str(
+        Path(tempfile.gettempdir()) / f"hledger_scenario_{manifest.slug}"
+    )
+    paths = materialize(manifest, base_dir)
+    print(paths["config"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

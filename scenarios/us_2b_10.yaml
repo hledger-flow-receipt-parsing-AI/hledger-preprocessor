@@ -1,0 +1,94 @@
+# =============================================================================
+# Scenario manifest — US-2b.10 "Inline matching CLI when no unique CSV match"
+# Same Ekoplaza receipt as US-2b.1 (Jan 15), but the bank posted it on Jan 18:
+# outside the default +/-2 day window, so the TUI offers the matching CLI,
+# the user widens the date range by 3 days, a unique match is found and the
+# TUI resumes.
+# =============================================================================
+
+id: US-2b.10
+title: "Inline matching CLI when no unique CSV match"
+section: "Step 2b: Receipt Labelling"
+gif_video: 2b10_full_path
+
+fixtures:
+  config_template: 1_bank_1_wallet.yaml
+  categories:
+    groceries: {ekoplaza: {}, supermarket: {}}
+  starting_journal: |
+    2024/01/01 Opening Balances
+        Assets:Checking          €1000.00
+        Equity:Opening Balances
+  bank_csv:
+    filename: triodos_2025.csv
+    header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
+    rows:
+      - "02-01-2025,NL79 TRIO 0379 2834 09,-5.00,debit,Bakkerij,NL789,IC,bread,995.00"
+      - "18-01-2025,NL79 TRIO 0379 2834 09,-42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,957.83"
+    # The 3-day posting delay is the point of this story.
+    expect_mismatch: true
+  # Label JSON fixture used only to render the seeded receipt image.
+  receipt_label_seed: groceries_ekoplaza_card.json
+  receipt_image_stem: ekoplaza_card
+
+script:
+  date: "2025-01-15"
+  time: "10:30"
+  is_withdrawal: false
+  category: "groceries:ekoplaza"
+  account: {bank: triodos, account_type: checking}
+  currency: EUR
+  amount: "42.17"
+  change: "0"
+  # After "Add another account? n" the TUI finds no unique CSV match and shows
+  # "No unique CSV match. Select action:"; we enter the matching CLI, choose
+  # "4. Widen the date margin" and add 3 days (window 2 + 3 covers the delay).
+  mismatch:
+    choice: "Enter matching CLI"
+    cli:
+      - {expect: "Widen the amount margin", send: "4"}
+      - {expect: "widen the date range", send: "3"}
+    resume_expect: "Found unique match"
+  shop:
+    name: Ekoplaza
+    street: Groenerstraat
+    house_nr: "89"
+    zipcode: "7898BA"
+    city: Timboektoe
+    country: Belgie
+  subtotal: ""
+  total_tax: "7.35"
+
+expect:
+  the_date: "2025-01-15T10:30:00"
+  receipt_category: "groceries:ekoplaza"
+  shop_name: "Ekoplaza"
+  account: {bank: triodos, account_type: checking}
+  currency: EUR
+  tendered_amount_out: 42.17
+  change_returned: 0.0
+  total_tax: 7.35
+
+dag:
+  segment_nodes: [match_default, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_tui_widen_date]
+  # The receipt nodes are shared with US-2b.1, which binds them; this story
+  # adds no bindings of its own.
+  node_bindings: {}
+
+recording:
+  demo_dir: 2b_label_receipt_mismatch
+  title: "Step 2b.10: Inline Matching CLI (Mismatch)"
+  tui_node: tui_ekoplaza_card_eur
+  node_markers: {img: img_ekoplaza_card, nolbl: nolbl_ekoplaza_card_eur, lbl: lbl_ekoplaza_card_eur}
+  after_state_field: ".net_bought_items.account_transactions[0].tendered_amount_out"
+  segment_markers:
+    config:
+      accounts: [acct_triodos_csv, acct_eur_wallet]
+      dir_paths: dirp_default
+      file_names: fnames_default
+      categorisation: catcfg_default
+      matching_algo: malgo_default
+    categories: cat_basic
+    starting_journal: start_2024_1000eur
+    bank_csv: csv_ekoplaza_4217_jan18
+  stitch: [config, categories, starting_journal, bank_csv, tui]

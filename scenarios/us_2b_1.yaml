@@ -54,7 +54,7 @@ fixtures:
   # the receipt image that gets seeded (unlabelled) into the input dir.  The
   # run then RE-creates the label from scratch via the TUI.
   receipt_label_seed: groceries_ekoplaza_card.json
-  receipt_image_stem: example_card
+  receipt_image_stem: ekoplaza_card
 
 # ── Scripted TUI answers: the ONE place these live (semantic, not positional).
 #    resolve.py maps `account`/`currency` to the concrete TUI indices. ──
@@ -111,3 +111,23 @@ dag:
     jrnl_groceries_ekoplaza:
       label: "Expenses:{category_title}\n{amount} {currency}"
       desc: "Debit {category}, credit {account_bank} checking"
+
+recording:
+  demo_dir: 2b_label_receipt
+  title: "Step 2b: Label Your Receipt"
+  tui_node: tui_ekoplaza_card_eur
+  node_markers: {img: img_ekoplaza_card, nolbl: nolbl_ekoplaza_card_eur, lbl: lbl_ekoplaza_card_eur}
+  after_state_field: ".receipt_category"
+  # Typed INPUT segments are rendered from the materialised fixtures (allowed:
+  # config, categories, CSV, opening journal); the TUI segment is the real run.
+  segment_markers:
+    config:
+      accounts: [acct_triodos_csv, acct_eur_wallet]
+      dir_paths: dirp_default
+      file_names: fnames_default
+      categorisation: catcfg_default
+      matching_algo: malgo_default
+    categories: cat_basic
+    starting_journal: start_2024_1000eur
+    bank_csv: csv_ekoplaza_4217_jan15
+  stitch: [config, categories, starting_journal, bank_csv, tui]

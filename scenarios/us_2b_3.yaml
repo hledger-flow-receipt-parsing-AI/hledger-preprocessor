@@ -1,0 +1,102 @@
+# =============================================================================
+# Scenario manifest — US-2b.3 "Label a foreign-currency receipt"
+# A 100 GBP ATM withdrawal in London paid from the EUR Triodos account.
+# See scenarios/README.md and scenarios/us_2b_1.yaml for the field reference.
+# =============================================================================
+
+id: US-2b.3
+title: "Label a foreign-currency receipt"
+section: "Step 2b: Receipt Labelling"
+gif_video: 2b3_full_path
+
+fixtures:
+  # Triodos checking + EUR/GBP/BTC/GOLD/SILVER wallets (the TUI collapses the
+  # wallets of one type into a single "at:wallet:physical" option).
+  config_template: 1_bank_5_assets.yaml
+  categories:
+    cash: {atm_withdrawal: {}}
+    groceries: {ekoplaza: {}}
+  starting_journal: |
+    2024/01/01 Opening Balances
+        Assets:Checking          €1000.00
+        Equity:Opening Balances
+  bank_csv:
+    filename: triodos_2024-2025.csv
+    header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
+    rows:
+      - "20-03-2025,NL79 TRIO 0379 2834 09,-117.50,debit,ATM London,NL456,IC,cash:atm_withdrawal,882.50"
+  # Label JSON fixture used only to render the seeded receipt image.
+  receipt_label_seed: atm_london_gbp.json
+  receipt_image_stem: atm_london
+
+script:
+  date: "2025-03-20"
+  time: "14:00"
+  withdrawal:
+    source_account: {bank: triodos, account_type: checking}
+    source_currency: EUR
+    amount_debited: "117.50"
+    atm_fee: "0"
+    bank_fee: "0"
+    exchange_rate: "1.175"
+  # Destination: the GBP wallet; the TUI asks for the wallet, its currency and
+  # the amount received ("change"), there is no "Amount paid" for withdrawals.
+  account: {bank: wallet, account_type: physical}
+  currency: GBP
+  change: "100"
+  shop:
+    name: "Barclays ATM"
+    street: "Oxford Street"
+    house_nr: "1"
+    zipcode: "W1D 1BS"
+    city: London
+    country: "United Kingdom"
+  subtotal: ""
+  total_tax: "0"
+
+expect:
+  the_date: "2025-03-20T14:00:00"
+  source_account: {bank: triodos, account_type: checking}
+  debited_currency: EUR
+  debited_amount: 117.5
+  withdrawn_amount: 100.0
+  returned_amount: 100.0  # the wallet-side GBP receipt lives in net_returned_items
+  exchange_rate: 1.175
+  atm_fee: 0.0
+  bank_fee: 0.0
+  shop_name: "Barclays ATM"
+  shop_zipcode: "W1D 1BS"
+  shop_country: "United Kingdom"
+
+dag:
+  segment_nodes: [img_atm_gbp, nolbl_atm_100gbp, tui_atm_100gbp, lbl_atm_100gbp]
+  node_bindings:
+    img_atm_gbp:
+      label: "{image_stem}.jpg"
+      desc: "ATM withdrawal slip, {withdrawn_currency} {withdrawn_amount} withdrawn"
+    nolbl_atm_100gbp:
+      label: "{image_stem}\n(no label)"
+      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+    lbl_atm_100gbp:
+      label: "{image_stem}\n{withdrawn_currency} {withdrawn_amount} withdrawn\n{debited_currency} {debited_amount} debited"
+      desc: "{source_bank} {source_account_type} debited {debited_currency} {debited_amount} at rate {exchange_rate} into the {destination_bank} {destination_account_type} wallet, ATM fee {atm_fee}"
+
+recording:
+  demo_dir: 2b_label_foreign_currency
+  title: "Step 2b: Label Foreign-Currency Receipt (GBP)"
+  tui_node: tui_atm_100gbp
+  node_markers: {img: img_atm_gbp, nolbl: nolbl_atm_100gbp, lbl: lbl_atm_100gbp}
+  after_state_field: ".withdrawal_metadata.exchange_rate"
+  # Typed INPUT segments are rendered from the materialised fixtures (allowed:
+  # config, categories, CSV, opening journal); the TUI segment is the real run.
+  segment_markers:
+    config:
+      accounts: [acct_triodos_csv, acct_eur_wallet, acct_gbp_wallet, acct_btc_wallet, acct_gold_wallet, acct_silver_wallet]
+      dir_paths: dirp_default
+      file_names: fnames_default
+      categorisation: catcfg_default
+      matching_algo: malgo_default
+    categories: cat_basic
+    starting_journal: start_2024_1000eur
+    bank_csv: csv_atm_gbp_11750
+  stitch: [config, categories, starting_journal, bank_csv, tui]

@@ -1,0 +1,95 @@
+# =============================================================================
+# Scenario manifest — US-2b.5 "Label a receipt with returned items"
+# 3 items at 25 EUR bought (75 EUR by card), 1 returned (25 EUR) on the same
+# receipt.  In the TUI a return is a second account block whose "change
+# returned" exceeds its "amount paid" (net negative -> net_returned_items).
+# =============================================================================
+
+id: US-2b.5
+title: "Label a receipt with returned items"
+section: "Step 2b: Receipt Labelling"
+gif_video: 2b5_full_path
+
+fixtures:
+  config_template: 1_bank_1_wallet.yaml
+  categories:
+    clothing: {store: {}}
+    groceries: {ekoplaza: {}}
+  starting_journal: |
+    2024/01/01 Opening Balances
+        Assets:Checking          €1000.00
+        Equity:Opening Balances
+  bank_csv:
+    filename: triodos_2025.csv
+    header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
+    rows:
+      - "01-03-2025,NL79 TRIO 0379 2834 09,-50.00,debit,H&M,NL456,IC,clothing:store,950.00"
+  # Label JSON fixture used only to render the seeded receipt image.
+  receipt_label_seed: return_item.json
+  receipt_image_stem: return_item
+
+script:
+  date: "2025-03-01"
+  time: "11:00"
+  is_withdrawal: false
+  category: "clothing:store"
+  accounts:
+    - account: {bank: triodos, account_type: checking}
+      currency: EUR
+      amount: "75"
+      change: "0"
+    # The return: nothing paid, 25 EUR back onto the same card.
+    - account: {bank: triodos, account_type: checking}
+      currency: EUR
+      amount: "0"
+      change: "25"
+  shop:
+    name: "H&M"
+    street: Kalverstraat
+    house_nr: "10"
+    zipcode: "1012PH"
+    city: Amsterdam
+    country: Netherlands
+  subtotal: ""
+  total_tax: "8.72"
+
+expect:
+  the_date: "2025-03-01T11:00:00"
+  receipt_category: "clothing:store"
+  n_account_transactions: 1
+  account: {bank: triodos, account_type: checking}
+  tendered_amount_out: 75.0
+  returned_amount: 25.0
+  shop_name: "H&M"
+  total_tax: 8.72
+
+dag:
+  segment_nodes: [img_return_item, nolbl_return_item, tui_return_item, lbl_return_item]
+  node_bindings:
+    img_return_item:
+      label: "{image_stem}.jpg"
+      desc: "Receipt with bought + returned items"
+    nolbl_return_item:
+      label: "{image_stem}\n(no label)"
+      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+    lbl_return_item:
+      label: "{image_stem}\n{currency} {amount} paid\n{returned_currency} {returned_amount} returned"
+      desc: "{account_bank} {account_type}, {date}, {category}; net {currency} {amount} - {returned_amount}"
+
+recording:
+  demo_dir: 2b_label_returned_items
+  title: "Step 2b: Label Receipt with Returned Items"
+  tui_node: tui_return_item
+  node_markers: {img: img_return_item, nolbl: nolbl_return_item, lbl: lbl_return_item}
+  after_state_field: ".net_returned_items"
+  segment_markers:
+    config:
+      accounts: [acct_triodos_csv, acct_eur_wallet]
+      dir_paths: dirp_default
+      file_names: fnames_default
+      categorisation: catcfg_default
+      matching_algo: malgo_default
+    categories: cat_basic
+    starting_journal: start_2024_1000eur
+    bank_csv: csv_return_5000
+  stitch: [config, categories, starting_journal, bank_csv, tui]

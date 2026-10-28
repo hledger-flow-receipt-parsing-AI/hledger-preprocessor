@@ -54,11 +54,9 @@ script:
 expect:
   the_date: "2025-02-10T08:15:00"
   receipt_category: "food:coffee"
-  # NOTE: the script types "Koffie Leute" but the real run produces
-  # "KoffieLeute" — the urwid shop-name field drops the space.  This is a real
-  # discovery surfaced by deriving from the actual run (the old fixture-based
-  # test hid it).  See scenarios/README.md "Remaining work".
-  shop_name: "KoffieLeute"
+  # The shop-name field used to drop spaces ("KoffieLeute"); fixed in
+  # tui-image-labeller (InputType.NAME), so the real name is expected.
+  shop_name: "Koffie Leute"
   account: {bank: wallet, account_type: physical}
   currency: EUR
   total_tax: 0.87
@@ -78,3 +76,20 @@ dag:
     jrnl_coffee_cash:
       label: "Expenses:{category_title}\n{amount} {currency}"
       desc: "Debit {category}, credit {account_bank} wallet"
+
+recording:
+  demo_dir: 2b_label_cash_receipt
+  title: "Step 2b: Label Your Cash Receipt"
+  tui_node: tui_coffee_cash
+  node_markers: {img: img_coffee_cash, nolbl: nolbl_coffee_cash, lbl: lbl_coffee_cash}
+  after_state_field: ".receipt_category"
+  segment_markers:
+    config:
+      accounts: [acct_triodos_csv, acct_eur_wallet]
+      dir_paths: dirp_default
+      file_names: fnames_default
+      categorisation: catcfg_default
+      matching_algo: malgo_default
+    categories: cat_basic
+    starting_journal: start_2024_1000eur
+  stitch: [config, categories, starting_journal, tui]

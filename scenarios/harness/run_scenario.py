@@ -43,6 +43,8 @@ def _prepare_env() -> None:
     """Ensure the child TUI runs headlessly and can find hledger."""
     os.environ.setdefault("MPLBACKEND", "Agg")
     os.environ["HLEDGER_PREPROCESSOR_HEADLESS"] = "1"
+    # The TUI announces its focused question; the driver answers by id.
+    os.environ.setdefault("TUI_LABELLER_FOCUS_MARKERS", "1")
     local_bin = str(Path.home() / ".local" / "bin")
     if local_bin not in os.environ.get("PATH", "").split(os.pathsep):
         os.environ["PATH"] = local_bin + os.pathsep + os.environ.get("PATH", "")
@@ -145,6 +147,15 @@ def build_facts(*, label: dict[str, Any]) -> dict[str, Any]:
                 "bank_fee": _num(withdrawal.get("bank_fx_fee")),
             }
         )
+        # The TUI files the wallet-side receipt (amount 0, change = withdrawn)
+        # under net_returned_items, so that is where the destination account
+        # and currency live.
+        if rtxns:
+            facts["withdrawn_currency"] = rtxns[0]["currency"]
+            facts["destination_bank"] = rtxns[0]["account"]["bank"]
+            facts["destination_account_type"] = rtxns[0]["account"][
+                "account_type"
+            ]
         # A withdrawal label has no bought items; expose the source debit as
         # the primary amount so generic node templates still fill.
         for key, value in _txn_facts(txn=source).items():
@@ -175,6 +186,8 @@ def run(manifest: Manifest, base_dir: str | None = None) -> dict[str, Any]:
     """
     from gifs.automation.receipt_editor import run_label_receipt_demo
 
+    from .answers import to_answers
+
     _prepare_env()
 
     if base_dir is None:
@@ -191,9 +204,23 @@ def run(manifest: Manifest, base_dir: str | None = None) -> dict[str, Any]:
         # Fresh materialise each attempt so the receipt starts unlabelled.
         paths = materialize(manifest, base_dir)
         demo_values = to_demo_values(manifest, paths["config"])
+        answers = to_answers(manifest=manifest, config_path=paths["config"])
+        recording = manifest.data.get("recording", {})
+        markers = recording.get("node_markers", {})
         try:
             run_label_receipt_demo(
-                paths["config"], demo_values, keep_image=keep
+                paths["config"],
+                demo_values,
+                answers=answers,
+                mismatch=manifest.script.get("mismatch"),
+                marker_img=markers.get("img", "img_ekoplaza_card"),
+                marker_nolbl=markers.get("nolbl", "nolbl_ekoplaza_card_eur"),
+                marker_tui=recording.get("tui_node", "tui_ekoplaza_card_eur"),
+                marker_lbl=markers.get("lbl", "lbl_ekoplaza_card_eur"),
+                keep_image=keep,
+                after_state_field=recording.get(
+                    "after_state_field", ".receipt_category"
+                ),
             )
         except Exception as e:  # pragma: no cover - transient TUI drive error
             print(
@@ -265,9 +292,27 @@ def main(argv: list | None = None) -> int:
     parser.add_argument(
         "--base-dir", default=None, help="Finance root to build."
     )
+    parser.add_argument(
+        "--fingerprint-of",
+        default=None,
+        metavar="LABEL_JSON",
+        help=(
+            "Do not run; print the fingerprint of this label JSON (produced "
+            "by a recording in --base-dir) so the sidecar can carry it."
+        ),
+    )
     args = parser.parse_args(argv)
 
     manifest = load_manifest(args.scenario)
+    if args.fingerprint_of:
+        with open(args.fingerprint_of) as f:
+            label = json.load(f)
+        root = args.base_dir or os.path.join(
+            tempfile.gettempdir(), f"hledger_scenario_{manifest.slug}"
+        )
+        label_norm = _normalise_paths(label, root)
+        print(fingerprint(facts=build_facts(label=label), label=label_norm))
+        return 0
     record = run(manifest, base_dir=args.base_dir)
 
     print(json.dumps(record["facts"], indent=2))

@@ -1,0 +1,94 @@
+# =============================================================================
+# Scenario manifest — US-2b.4 "Label a split-payment receipt (card + cash)"
+# A 50 EUR dinner: 30 EUR by Triodos card + 20 EUR cash from the wallet.
+# =============================================================================
+
+id: US-2b.4
+title: "Label a split-payment receipt (card + cash)"
+section: "Step 2b: Receipt Labelling"
+gif_video: 2b4_full_path
+
+fixtures:
+  config_template: 1_bank_1_wallet.yaml
+  categories:
+    food: {restaurant: {}}
+    groceries: {ekoplaza: {}}
+  starting_journal: |
+    2024/01/01 Opening Balances
+        Assets:Checking          €1000.00
+        Equity:Opening Balances
+  bank_csv:
+    filename: triodos_2025.csv
+    header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
+    rows:
+      - "05-04-2025,NL79 TRIO 0379 2834 09,-30.00,debit,Restaurant De Kas,NL456,IC,food:restaurant,970.00"
+  # Label JSON fixture used only to render the seeded receipt image.
+  receipt_label_seed: split_dinner.json
+  receipt_image_stem: split_dinner
+
+script:
+  date: "2025-04-05"
+  time: "20:30"
+  is_withdrawal: false
+  category: "food:restaurant"
+  # Two account blocks: the TUI asks "Add another account? y" after the first.
+  accounts:
+    - account: {bank: triodos, account_type: checking}
+      currency: EUR
+      amount: "30"
+      change: "0"
+    - account: {bank: wallet, account_type: physical}
+      currency: EUR
+      amount: "20"
+      change: "0"
+  shop:
+    name: "Restaurant De Kas"
+    street: Leidseplein
+    house_nr: "55"
+    zipcode: "1017PS"
+    city: Amsterdam
+    country: Netherlands
+  subtotal: ""
+  total_tax: "8.73"
+
+expect:
+  the_date: "2025-04-05T20:30:00"
+  receipt_category: "food:restaurant"
+  n_account_transactions: 2
+  account: {bank: triodos, account_type: checking}
+  tendered_amount_out: 30.0
+  account_2: {bank: wallet, account_type: physical}
+  amount_2: 20.0
+  shop_name: "Restaurant De Kas"
+  total_tax: 8.73
+
+dag:
+  segment_nodes: [img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split]
+  node_bindings:
+    img_split_dinner:
+      label: "{image_stem}.jpg"
+      desc: "Restaurant receipt, split card + cash"
+    nolbl_dinner_split:
+      label: "{image_stem}\n(no label)"
+      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+    lbl_dinner_split:
+      label: "{image_stem}\n{currency} {amount} card\n{currency_2} {amount_2} cash"
+      desc: "{account_bank} {account_type} + {account_bank_2} {account_type_2}, {date}, {category}"
+
+recording:
+  demo_dir: 2b_label_split_payment
+  title: "Step 2b: Label Split-Payment Receipt (card + cash)"
+  tui_node: tui_dinner_split
+  node_markers: {img: img_split_dinner, nolbl: nolbl_dinner_split, lbl: lbl_dinner_split}
+  after_state_field: ".net_bought_items.account_transactions"
+  segment_markers:
+    config:
+      accounts: [acct_triodos_csv, acct_eur_wallet]
+      dir_paths: dirp_default
+      file_names: fnames_default
+      categorisation: catcfg_default
+      matching_algo: malgo_default
+    categories: cat_extended
+    starting_journal: start_2024_1000eur
+    bank_csv: csv_split_dinner_30
+  stitch: [config, categories, starting_journal, bank_csv, tui]
