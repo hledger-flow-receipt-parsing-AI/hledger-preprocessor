@@ -22,26 +22,30 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+# The stitched video must agree with the sidecar it ships with; the old
+# ffmpeg-stderr parsing was coarse and the result was never checked (US-2b.10's
+# full-path video was 2.6 s shorter than its sidecar claimed).
+DURATION_TOLERANCE = 0.25
+
 
 def get_duration(mp4: Path) -> float:
-    """Get the duration of an MP4 file in seconds."""
+    """Exact container duration in seconds (ffprobe)."""
     result = subprocess.run(
         [
-            "ffmpeg",
-            "-i",
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "csv=p=0",
             str(mp4),
         ],
         capture_output=True,
         text=True,
+        check=True,
     )
-    # ffmpeg prints info to stderr
-    for line in result.stderr.splitlines():
-        if "Duration:" in line:
-            # "  Duration: 00:01:04.08, ..."
-            parts = line.split("Duration:")[1].split(",")[0].strip()
-            h, m, s = parts.split(":")
-            return int(h) * 3600 + int(m) * 60 + float(s)
-    raise RuntimeError(f"Could not determine duration of {mp4}")
+    return float(result.stdout.strip())
 
 
 def load_markers(markers_json: Optional[Path]) -> Dict[str, float]:
@@ -164,22 +168,78 @@ def stitch(
         sys.exit(1)
 
     total_dur = sum(durations)
-    print(f"  Total duration: {total_dur:.1f}s ({max_w}x{max_h})")
+    actual_dur = get_duration(output)
+    print(f"  Total duration: {total_dur:.2f}s ({max_w}x{max_h})")
+    if abs(actual_dur - total_dur) > DURATION_TOLERANCE:
+        output.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"Stitched video is {actual_dur:.2f}s but the segments sum to "
+            f"{total_dur:.2f}s; markers would drift. Check the segment frame "
+            "rates (all inputs are normalised to 25 fps)."
+        )
+
+    # The TUI segment's sidecar carries the fingerprint of the recorded run.
+    run_fingerprint: Optional[str] = None
+    for mp4 in segments:
+        sidecar = find_markers_json(mp4)
+        if sidecar is not None:
+            data = json.loads(sidecar.read_text())
+            if data.get("run_fingerprint"):
+                run_fingerprint = data["run_fingerprint"]
 
     # Write merged markers JSON
     markers_out = output.with_name(output.stem + "_markers.json")
-    markers_data = {
+    markers_data: Dict[str, object] = {
         "markers": merged,
-        "total_duration": round(total_dur, 2),
+        "total_duration": round(actual_dur, 2),
         "segments": [
             {"file": seg.name, "duration": round(dur, 2)}
             for seg, dur in zip(segments, durations)
         ],
     }
+    if run_fingerprint:
+        markers_data["run_fingerprint"] = run_fingerprint
     markers_out.write_text(json.dumps(markers_data, indent=2) + "\n")
     print(f"  Markers: {len(merged)} → {markers_out}")
 
     return merged
+
+
+INPUT_SEGMENTS = ("config", "categories", "starting_journal", "bank_csv")
+
+
+def resolve_scenario_segments(*, scenario_id: str, tui_mp4: Path) -> List[Path]:
+    """Map ``recording.stitch`` entries to MP4 files.
+
+    ``config``/``categories``/``starting_journal``/``bank_csv`` are the typed
+    input segments rendered next to the TUI segment
+    (``<slug>_<name>.mp4``), ``tui`` is the TUI recording itself, and
+    ``<demo_dir>/<stem>`` names another demo's output.
+    """
+    import sys
+
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from scenarios.harness import load_manifest
+
+    manifest = load_manifest(scenario_id)
+    stitch = manifest.data.get("recording", {}).get("stitch", [])
+    out_dir = tui_mp4.parent
+    resolved: List[Path] = []
+    for entry in stitch:
+        if entry == "tui":
+            resolved.append(tui_mp4)
+        elif entry in INPUT_SEGMENTS:
+            resolved.append(out_dir / f"{manifest.slug}_{entry}.mp4")
+        elif "/" in entry:
+            demo_dir, stem = entry.split("/", 1)
+            resolved.append(
+                repo_root / "gifs" / demo_dir / "output" / f"{stem}.mp4"
+            )
+        else:
+            raise ValueError(f"Unknown stitch entry {entry!r} in {scenario_id}")
+    return resolved
 
 
 def main() -> None:
@@ -189,8 +249,18 @@ def main() -> None:
     parser.add_argument(
         "--segments",
         nargs="+",
-        required=True,
         help="Ordered list of MP4 segment files to concatenate.",
+    )
+    parser.add_argument(
+        "--scenario",
+        help=(
+            "Resolve the segment list from scenarios/<id>.yaml"
+            " recording.stitch."
+        ),
+    )
+    parser.add_argument(
+        "--tui-mp4",
+        help="The scenario's recorded TUI segment (with --scenario).",
     )
     parser.add_argument(
         "--output",
@@ -199,7 +269,16 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    segments = [Path(s) for s in args.segments]
+    if args.scenario:
+        if not args.tui_mp4:
+            parser.error("--scenario requires --tui-mp4")
+        segments = resolve_scenario_segments(
+            scenario_id=args.scenario, tui_mp4=Path(args.tui_mp4)
+        )
+    elif args.segments:
+        segments = [Path(s) for s in args.segments]
+    else:
+        parser.error("give --segments or --scenario")
     for s in segments:
         if not s.exists():
             print(f"Error: segment not found: {s}", file=sys.stderr)
