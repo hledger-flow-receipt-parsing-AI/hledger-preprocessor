@@ -78,7 +78,30 @@ class TuiNavigator:
             dimensions=self.dimensions,
         )
         if self.log_to_stdout:
-            self.child.logfile = sys.stdout
+            # Only what the CHILD writes is recorded; the keys we send are not
+            # echoed into the recording (logfile= would log them and paint a
+            # phantom character at the cursor until the TUI's next redraw).
+            self.child.logfile_read = sys.stdout
+        return self
+
+    def pause(self, seconds: float) -> "TuiNavigator":
+        """Wait *seconds* while relaying the child's output in real time.
+
+        pexpect only reads (and therefore only logs) the child's output when
+        asked to.  A plain ``time.sleep`` here would delay every TUI redraw
+        in the recording until the next ``expect``; this pumps the pty with a
+        timeout-only ``expect`` so redraws land in the cast when they happen,
+        and keeps everything read in pexpect's buffer for later matching.
+        """
+        if seconds <= 0:
+            return self
+        if self.child is None or not self.child.isalive():
+            time.sleep(seconds)
+            return self
+        try:
+            self.child.expect([pexpect.TIMEOUT, pexpect.EOF], timeout=seconds)
+        except pexpect.ExceptionPexpect:
+            time.sleep(seconds)
         return self
 
     def wait_for(
@@ -129,8 +152,7 @@ class TuiNavigator:
             self._key_overlay.show_key(text)
 
         self.child.send(text)
-        if pause > 0:
-            time.sleep(pause)
+        self.pause(pause)
         return self
 
     def send_key(self, key: str, pause: float = 0.1) -> "TuiNavigator":

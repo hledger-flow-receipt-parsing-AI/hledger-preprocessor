@@ -12,7 +12,7 @@ Usage:
         --gif-name 2b_label_receipt \
         --output gifs/2b_label_receipt/output/2b_label_receipt_coverage.json \
         [--type config-dependent] \
-        [--hledger-root /home/a/git/git/hledger] \
+        [--hledger-root /path/to/hledger-repos] \
         [--coverage-dir /tmp/gif_coverage]
 """
 import argparse
@@ -25,7 +25,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
-HLEDGER_ROOT_DEFAULT = "/home/a/git/git/hledger"
+# The directory that holds the sibling hledger repos (hledger-core, ...,
+# hledger-preprocessor): derived from this file so traces work on any checkout.
+HLEDGER_ROOT_DEFAULT = str(Path(__file__).resolve().parents[3])
 COVERAGE_DIR_DEFAULT = "/tmp/gif_coverage"
 
 

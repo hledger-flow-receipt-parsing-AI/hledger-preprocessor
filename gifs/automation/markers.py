@@ -31,6 +31,7 @@ Sidecar schema (consumed by user_stories/dag/generate_site.py)::
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import re
 from pathlib import Path
@@ -104,23 +105,68 @@ def extract_markers(
     Focus/driver markers become ``<tui_node>__<question_id>``.  TUI focus
     markers are preferred; driver markers are used only when the TUI emitted
     none (``source`` says which).
+
+    The regexes run over the concatenated output stream, not per event: the
+    PTY chunks a burst of output arbitrarily, so a marker written right after
+    a full-screen redraw (typically the very first focus marker) can be split
+    over two cast events.  A match is timed at the event where it starts.
     """
+    stream = "".join(data for _, data in events)
+    starts: list[int] = []
+    offset = 0
+    for _, data in events:
+        starts.append(offset)
+        offset += len(data)
+
+    def time_at(position: int) -> float:
+        return round(rendered[bisect.bisect_right(starts, position) - 1], 2)
+
     markers: dict[str, float] = {}
     focus: dict[str, float] = {}
     driver: dict[str, float] = {}
-    for (_, data), t in zip(events, rendered):
-        for regex, target in ((NODE_RE, markers), (HIDDEN_NODE_RE, markers)):
-            for m in regex.finditer(data):
-                target.setdefault(m.group(1), round(t, 2))
-        for m in FOCUS_RE.finditer(data):
-            focus.setdefault(f"{tui_node}__{m.group(1)}", round(t, 2))
-        for m in DRIVER_RE.finditer(data):
-            driver.setdefault(f"{tui_node}__{m.group(1)}", round(t, 2))
+    for regex, target, prefix in (
+        (NODE_RE, markers, ""),
+        (HIDDEN_NODE_RE, markers, ""),
+        (FOCUS_RE, focus, f"{tui_node}__"),
+        (DRIVER_RE, driver, f"{tui_node}__"),
+    ):
+        for m in regex.finditer(stream):
+            target.setdefault(prefix + m.group(1), time_at(m.start()))
     if focus:
         markers.update(focus)
         return markers, "focus"
     markers.update(driver)
     return markers, "driver" if driver else "nodes-only"
+
+
+def check_typing_within_focus(*, events: list[tuple[float, str]]) -> int:
+    """Every ``hp-drv=<id>`` (driver starts typing *id*) must come while the
+    TUI's latest ``hp-focus`` is that same *id*.
+
+    Returns the number of checked driver markers; raises ``ValueError`` with
+    the first violation.  Nothing is checked when the TUI emitted no focus
+    markers (uninstrumented TUI, driver markers are then the only timeline).
+    """
+    stream = "".join(data for _, data in events)
+    if not FOCUS_RE.search(stream):
+        return 0
+    timeline = sorted(
+        [(m.start(), "focus", m.group(1)) for m in FOCUS_RE.finditer(stream)]
+        + [(m.start(), "drv", m.group(1)) for m in DRIVER_RE.finditer(stream)]
+    )
+    focused: str | None = None
+    checked = 0
+    for _, kind, question_id in timeline:
+        if kind == "focus":
+            focused = question_id
+        elif question_id != focused:
+            raise ValueError(
+                f"the driver typed {question_id!r} while the TUI focused "
+                f"{focused!r}; the recording is out of step with the TUI"
+            )
+        else:
+            checked += 1
+    return checked
 
 
 def build_sidecar(
@@ -149,6 +195,7 @@ def build_sidecar(
             f"{last_frame_hold}s). Record and render with the same "
             "--idle-time-limit; do not rescale markers to fit."
         )
+    check_typing_within_focus(events=events)
     markers, source = extract_markers(
         events=events, rendered=rendered, tui_node=tui_node
     )

@@ -204,14 +204,14 @@ def _fill_datetime(nav: TuiNavigator, digits: str, *, flush: bool) -> None:
     """
     for ch in digits:
         nav.type_text(ch, char_pause=0.08, flush=flush)
-    time.sleep(_AFTER_TYPE)
+    nav.pause(_AFTER_TYPE)
 
 
 def _fill_text(nav: TuiNavigator, text: str, *, flush: bool) -> None:
     """Type into a text input field, then advance with Enter."""
     if text:
         nav.type_text(text, char_pause=0.06, flush=flush)
-        time.sleep(_AFTER_TYPE)
+        nav.pause(_AFTER_TYPE)
     nav.press_enter(pause=_BETWEEN)
 
 
@@ -219,22 +219,22 @@ def _fill_float(nav: TuiNavigator, value: str, *, flush: bool) -> None:
     """Type a float value ("" skips an optional field), then Enter."""
     if value:
         nav.type_text(value, char_pause=0.08, flush=flush)
-        time.sleep(_AFTER_TYPE)
+        nav.pause(_AFTER_TYPE)
     nav.press_enter(pause=_BETWEEN)
 
 
 def _select_vertical(nav: TuiNavigator, index: str, *, flush: bool) -> None:
     """Select a vertical multiple-choice option by typing its index."""
     nav.type_text(index, char_pause=0.08, flush=flush)
-    time.sleep(_AFTER_SELECT)
+    nav.pause(_AFTER_SELECT)
     nav.press_enter(pause=_BETWEEN)
 
 
 def _select_horizontal_second(nav: TuiNavigator) -> None:
     """Fallback: move to the second option of a horizontal choice and Enter."""
-    time.sleep(0.8)
+    nav.pause(0.8)
     nav.send(Keys.RIGHT, pause=0.3)
-    time.sleep(0.8)
+    nav.pause(0.8)
     nav.press_enter(pause=_BETWEEN)
 
 
@@ -292,6 +292,10 @@ class FocusDriver:
         )
 
         nav = self.nav
+        # Invisible "the driver now types <id>" marker: markers.py checks it
+        # against the TUI's own focus markers (typing must happen while the
+        # TUI focuses that very question) and the site never sees it.
+        emit_driver_marker(question_id=question_id)
         if answer.kind == KIND_DATE:
             _fill_datetime(nav, answer.value, flush=False)
         elif answer.kind == KIND_TEXT:
@@ -301,7 +305,7 @@ class FocusDriver:
         elif answer.kind == KIND_VERTICAL:
             _select_vertical(nav, answer.value, flush=False)
         elif answer.kind == KIND_HORIZONTAL:
-            time.sleep(0.6)  # let the viewer see the toggle before it flips
+            nav.pause(0.6)  # let the viewer see the toggle before it flips
             if len(answer.value) == 1:
                 # y/n letter shortcut: selects and advances (or reconfigures).
                 nav.send(answer.value, pause=_BETWEEN)
@@ -311,19 +315,23 @@ class FocusDriver:
                 )
                 for _ in range(index):
                     nav.send(Keys.RIGHT, pause=0.4)
-                time.sleep(0.4)
+                nav.pause(0.4)
                 nav.press_enter(pause=_BETWEEN)
         elif answer.kind == KIND_DONE:
-            time.sleep(0.4)
+            nav.pause(0.4)
             nav.press_enter(pause=_BETWEEN)
         else:
             raise ValueError(f"Unknown answer kind {answer.kind!r}")
 
     def drive_matching_cli(self) -> None:
         """Answer the inline matching CLI (plain ``input()`` prompts)."""
+        if self.mismatch.get("node_marker"):
+            # The DAG's matching-outcome node starts here (urwid is suspended,
+            # but the invisible marker is still the safe choice).
+            emit_hidden_node_marker(node_id=str(self.mismatch["node_marker"]))
         for step in self.mismatch.get("cli", []):
             self.child.expect(step["expect"], timeout=30)
-            time.sleep(0.8)
+            self.nav.pause(0.8)
             self.child.sendline(str(step["send"]))
         resume = self.mismatch.get("resume_expect")
         if resume:
@@ -385,16 +393,16 @@ def _fill_receipt_fields_sequential(
     nav.flush_output()
     mark("date")
     _fill_datetime(nav, vals.date_digits, flush=True)
-    time.sleep(0.4)
+    nav.pause(0.4)
 
     mark("is_withdrawal")
-    time.sleep(0.5)
+    nav.pause(0.5)
     if vals.is_withdrawal:
         _select_horizontal_second(nav)  # "y" (second option)
     else:
         _select_horizontal_first(nav)  # "n" (first option)
     nav.flush_output()
-    time.sleep(0.8)
+    nav.pause(0.8)
     nav.flush_output()
 
     if vals.is_withdrawal:
@@ -423,12 +431,12 @@ def _fill_receipt_fields_sequential(
         _fill_float(nav, vals.change, flush=True)
     nav.flush_output()
 
-    time.sleep(0.4)
+    nav.pause(0.4)
     mark("add_another")
     if vals.add_another_account:
         _select_horizontal_second(nav)  # "y"
         nav.flush_output()
-        time.sleep(0.8)
+        nav.pause(0.8)
         mark("bank_account_2")
         _select_vertical(nav, vals.account_index_2, flush=True)
         mark("currency_2")
@@ -437,13 +445,13 @@ def _fill_receipt_fields_sequential(
         _fill_float(nav, vals.amount_2, flush=True)
         mark("change_2")
         _fill_float(nav, vals.change_2, flush=True)
-        time.sleep(0.4)
+        nav.pause(0.4)
         mark("add_another_2")
         _select_horizontal_first(nav)  # "n"
     else:
         _select_horizontal_first(nav)  # "n"
     nav.flush_output()
-    time.sleep(0.8)
+    nav.pause(0.8)
 
     if vals.is_withdrawal:
         mark("atm_fee")
@@ -457,7 +465,7 @@ def _fill_receipt_fields_sequential(
     mark("address_selector")
     _select_vertical(nav, vals.shop_index, flush=True)
     nav.flush_output()
-    time.sleep(0.5)
+    nav.pause(0.5)
 
     if vals.shop_index == "0":
         for question_id, value in (
@@ -584,7 +592,7 @@ def run_label_receipt_demo(
         if not nav.wait_for("Can you see", timeout=40, silent=True):
             show_error("The TUI did not start (no image prompt within 40 s)")
             return None
-        time.sleep(0.5)
+        nav.pause(0.5)
         nav.press_enter()
         Cursor.show()
         Cursor.set_style(Cursor.BLINKING_BLOCK)
@@ -604,10 +612,10 @@ def run_label_receipt_demo(
             mode = "sequential"
             nav.wait_for("Select Shop Address", timeout=15, silent=True)
             nav.flush_output()
-            time.sleep(0.8)
+            nav.pause(0.8)
             _fill_receipt_fields_sequential(nav, receipt)
 
-        time.sleep(0.5)
+        nav.pause(0.5)
         if not nav.wait_for_exit(timeout=15):
             nav.terminate()
     finally:
@@ -625,11 +633,11 @@ def run_label_receipt_demo(
                 pass
 
     # ── After state ─────────────────────────────────────────────────────
-    time.sleep(0.3)
+    nav.pause(0.3)
     new_label_path = find_newest_label_json(labels_dir)
     emit_node_marker(marker_lbl)
     Screen.clear()
-    time.sleep(0.2)
+    nav.pause(0.2)
     if not (new_label_path and os.path.isfile(new_label_path)):
         show_error(
             "No receipt label was produced — the TUI did not finish "
@@ -683,11 +691,14 @@ def main() -> int:
     )
     script = data.get("script", {})
     markers = recording.get("node_markers", {})
+    mismatch = dict(script.get("mismatch") or {})
+    if mismatch and markers.get("match_cli"):
+        mismatch["node_marker"] = markers["match_cli"]
     label_path = run_label_receipt_demo(
         config_path,
         demo_values,
         answers=answers,
-        mismatch=script.get("mismatch"),
+        mismatch=mismatch or None,
         marker_img=markers.get("img", "img_ekoplaza_card"),
         marker_nolbl=markers.get("nolbl", "nolbl_ekoplaza_card_eur"),
         marker_tui=recording.get("tui_node", "tui_ekoplaza_card_eur"),

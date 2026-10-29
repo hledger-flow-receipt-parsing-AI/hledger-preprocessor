@@ -18,7 +18,7 @@ it carries per-section markers (DAG node ids from the manifest's
 from __future__ import annotations
 
 import argparse
-import subprocess
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -29,6 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from gifs.automation import gif_to_mp4  # noqa: E402
 from gifs.automation.yaml_typing_gif import (  # noqa: E402
     make_segmented_typing_gif,
 )
@@ -104,38 +105,23 @@ def _write_fragments(
 
 
 def _gif_to_mp4(gif: Path) -> Path:
-    mp4 = gif.with_suffix(".mp4")
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(gif),
-            "-movflags",
-            "faststart",
-            "-pix_fmt",
-            "yuv420p",
-            "-vf",
-            "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-            "-c:v",
-            "libx264",
-            "-crf",
-            "23",
-            "-preset",
-            "medium",
-            str(mp4),
-        ],
-        check=True,
-    )
-    return mp4
+    return gif_to_mp4.convert(gif=gif)
 
 
 def render_segment(
-    *, name: str, fragments: list[tuple[str, str]], title: str, out_dir: Path
+    *,
+    name: str,
+    fragments: list[tuple[str, str]],
+    title: str,
+    out_dir: Path,
+    parent_marker: str | None = None,
 ) -> Path:
-    """Render one typed segment (GIF + sidecar + MP4); return the MP4 path."""
+    """Render one typed segment (GIF + sidecar + MP4); return the MP4 path.
+
+    *parent_marker* (e.g. ``cat_basic`` for the ``cat_basic__*`` children) is
+    written into the sidecar at the time of its first child, so the DAG node
+    itself carries a real timestamp.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     gif = out_dir / f"{name}.gif"
     with tempfile.TemporaryDirectory(prefix="typed_segment_") as tmp:
@@ -152,7 +138,25 @@ def render_segment(
             rows=ROWS,
             cols=COLS,
         )
+    if parent_marker:
+        _add_parent_marker(
+            sidecar_path=out_dir / f"{name}_markers.json",
+            parent_marker=parent_marker,
+        )
     return _gif_to_mp4(gif)
+
+
+def _add_parent_marker(*, sidecar_path: Path, parent_marker: str) -> None:
+    """Stamp *parent_marker* at the time of its earliest ``parent__child``."""
+    sidecar = json.loads(sidecar_path.read_text())
+    children = [
+        t
+        for key, t in sidecar["markers"].items()
+        if key.startswith(parent_marker + "__")
+    ]
+    if children:
+        sidecar["markers"][parent_marker] = min(children)
+        sidecar_path.write_text(json.dumps(sidecar, indent=2) + "\n")
 
 
 def render_input_segments(
@@ -184,15 +188,17 @@ def render_input_segments(
             out_dir=out_dir,
         )
     if "categories" in wanted:
+        categories_marker = markers.get("categories", "cat_basic")
         produced["categories"] = render_segment(
             name=f"{slug}_categories",
             fragments=categories_fragments(
                 categories_path=root
                 / config["file_names"]["categories_filename"],
-                marker=markers.get("categories", "cat_basic"),
+                marker=categories_marker,
             ),
             title=config["file_names"]["categories_filename"],
             out_dir=out_dir,
+            parent_marker=categories_marker,
         )
     if "starting_journal" in wanted:
         journal = root / config["file_names"]["start_journal_filepath"]

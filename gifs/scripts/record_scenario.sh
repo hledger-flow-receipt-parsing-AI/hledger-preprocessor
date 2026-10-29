@@ -29,6 +29,9 @@ export GIF_GENERATE_SHOWCASE="${GIF_GENERATE_SHOWCASE:-false}"
 
 # shellcheck source=common.sh
 source "${SCRIPT_DIR}/common.sh"
+# common.sh resets PROJECT_ROOT (init_demo normally fills it in); we are not
+# a demo-dir generate.sh, so restore it before building any path from it.
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ── 0. Recording metadata from the manifest ──────────────────────────────────
 eval "$(python -m scenarios.harness.recording_info "$SCENARIO_ID")"

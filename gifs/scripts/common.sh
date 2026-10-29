@@ -596,20 +596,9 @@ convert_gif_to_mp4() {
 
     log "Converting $(basename "$gif_file") → MP4..."
 
-    # Convert GIF to MP4 with settings optimized for GitHub:
-    # - H.264 codec for maximum browser compatibility
-    # - yuv420p pixel format for compatibility
-    # - CRF 23 for good quality/size balance
-    # - Scale to even dimensions (required by H.264)
-    # - Reasonable framerate from GIF
-    if ffmpeg -y -i "$gif_file" \
-        -movflags faststart \
-        -pix_fmt yuv420p \
-        -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" \
-        -c:v libx264 \
-        -crf 23 \
-        -preset medium \
-        "$mp4_file" 2>/dev/null; then
+    # Constant frame rate, verified against the GIF's frame delays
+    # (gifs/automation/gif_to_mp4.py) so stitched videos keep exact timing.
+    if python -m gifs.automation.gif_to_mp4 "$gif_file" "$mp4_file"; then
         log "  → ${mp4_file} ($(du -h "$mp4_file" | cut -f1))"
         return 0
     else

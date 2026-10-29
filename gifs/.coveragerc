@@ -9,17 +9,19 @@ parallel = true
 data_file = /tmp/gif_coverage/.coverage
 branch = false
 
-# Trace all hledger sub-packages.
-source =
-    /home/a/git/git/hledger/hledger-core/src
-    /home/a/git/git/hledger/hledger-config/src
-    /home/a/git/git/hledger/hledger-csv-mapping/src
-    /home/a/git/git/hledger/hledger-receipt-processing/src
-    /home/a/git/git/hledger/hledger-ai/src
-    /home/a/git/git/hledger/hledger-rules/src
-    /home/a/git/git/hledger/hledger-preprocessor/src
-    /home/a/git/git/hledger/tui-image-labeller/src
-    /home/a/git/git/hledger/hledger-plot/src
+# Trace all hledger sub-packages by import name, so the trace works on any
+# checkout location (absolute source paths used to pin it to one machine and
+# silently produced empty traces everywhere else).
+source_pkgs =
+    hledger_core
+    hledger_config
+    hledger_csv_mapping
+    hledger_receipt_processing
+    hledger_ai
+    hledger_rules
+    hledger_preprocessor
+    tui_labeller
+    hledger_plot
 
 # Omit test code and GIF automation infrastructure — we care about
 # what the GIF demonstrates, not the recording machinery.
