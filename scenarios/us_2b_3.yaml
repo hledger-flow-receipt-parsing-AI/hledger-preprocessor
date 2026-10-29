@@ -36,7 +36,9 @@ script:
     amount_debited: "117.50"
     atm_fee: "0"
     bank_fee: "0"
-    exchange_rate: "1.175"
+    # The TUI asks "Exchange rate (1 source = X destination)": pounds per euro.
+    # 117.50 EUR bought 100 GBP, so 1 EUR = 0.8511 GBP (1.175 is the inverse).
+    exchange_rate: "0.8511"
   # Destination: the GBP wallet; the TUI asks for the wallet, its currency and
   # the amount received ("change"), there is no "Amount paid" for withdrawals.
   account: {bank: wallet, account_type: physical}
@@ -59,7 +61,7 @@ expect:
   debited_amount: 117.5
   withdrawn_amount: 100.0
   returned_amount: 100.0  # the wallet-side GBP receipt lives in net_returned_items
-  exchange_rate: 1.175
+  exchange_rate: 0.8511
   atm_fee: 0.0
   bank_fee: 0.0
   shop_name: "Barclays ATM"
@@ -71,13 +73,13 @@ dag:
   node_bindings:
     img_atm_gbp:
       label: "{image_stem}.jpg"
-      desc: "ATM withdrawal slip, {withdrawn_currency} {withdrawn_amount} withdrawn"
+      desc: "Photo of a cash machine slip: {withdrawn_money} taken out"
     nolbl_atm_100gbp:
-      label: "{image_stem}\n(no label)"
-      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+      label: "{image_stem}\n(no answers yet)"
+      desc: "No answers are saved yet for the {image_stem} slip"
     lbl_atm_100gbp:
-      label: "{image_stem}\n{withdrawn_currency} {withdrawn_amount} withdrawn\n{debited_currency} {debited_amount} debited"
-      desc: "{source_bank} {source_account_type} debited {debited_currency} {debited_amount} at rate {exchange_rate} into the {destination_bank} {destination_account_type} wallet, ATM fee {atm_fee}"
+      label: "{image_stem}\n{withdrawn_money} taken out\n{debited_money} from your bank"
+      desc: "Saved answers: {source_account_words} paid {debited_money} for {withdrawn_money} in cash ({rate_words}). The cash went into {destination_account_words}. Cash machine fee: {atm_fee_money}."
 
 recording:
   demo_dir: 2b_label_foreign_currency

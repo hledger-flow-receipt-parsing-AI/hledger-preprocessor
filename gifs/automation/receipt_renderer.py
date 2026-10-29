@@ -129,9 +129,11 @@ def view_from_manifest(*, manifest) -> ReceiptView:
                 _money(str(withdrawal["source_currency"]), debited),
                 field="withdrawal_amount",
             ),
+            # Printed the way the TUI asks for it: 1 source = X destination.
             Line(
                 "RATE",
-                f"{float(withdrawal.get('exchange_rate') or 1):.4f}",
+                f"1 {withdrawal['source_currency']} = "
+                f"{float(withdrawal.get('exchange_rate') or 1):.4f} {currency}",
                 field="exchange_rate",
             ),
             Line(

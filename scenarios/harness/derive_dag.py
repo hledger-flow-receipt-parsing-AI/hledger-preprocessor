@@ -1,7 +1,8 @@
 """Derive DAG node content from scenario run records.
 
 Reads each scenario's golden run record and its manifest ``dag.node_bindings``,
-fills the label/desc templates from the run's ``facts``, and writes a single
+fills the label/desc templates from the run's ``facts`` (plus the plain values
+``display.display_facts`` derives from them), and writes a single
 generated overlay: ``user_stories/dag/userstory_dag_derived.yaml``.
 
 ``story_components.build_node_index`` merges this overlay over the hand-authored
@@ -24,19 +25,10 @@ from typing import Any
 
 import yaml
 
+from .display import display_facts, fill
 from .manifest import REPO_ROOT, Manifest, all_manifests, load_manifest
 
 DERIVED_FILE = REPO_ROOT / "user_stories" / "dag" / "userstory_dag_derived.yaml"
-
-
-def _fill(template: str, facts: dict[str, Any]) -> str:
-    try:
-        return template.format(**facts)
-    except KeyError as e:
-        raise KeyError(
-            f"DAG binding template {template!r} references unknown fact {e}. "
-            f"Available facts: {sorted(facts)}"
-        )
 
 
 def derive_nodes_for(manifest: Manifest) -> dict[str, dict[str, str]]:
@@ -50,14 +42,17 @@ def derive_nodes_for(manifest: Manifest) -> dict[str, dict[str, str]]:
         return {}
     record = json.loads(manifest.run_record_path.read_text())
     facts = record["facts"]
+    # Raw facts plus their plain forms (price paid = handed over - change,
+    # "€5", "your wallet"); see display.py.
+    values = {**facts, **display_facts(facts=facts)}
     bindings = manifest.dag.get("node_bindings", {})
     nodes: dict[str, dict[str, str]] = {}
     for node_id, binding in bindings.items():
         entry: dict[str, str] = {}
         if "label" in binding:
-            entry["label"] = _fill(binding["label"], facts)
+            entry["label"] = fill(template=binding["label"], values=values)
         if "desc" in binding:
-            entry["desc"] = _fill(binding["desc"], facts)
+            entry["desc"] = fill(template=binding["desc"], values=values)
         if entry:
             nodes[node_id] = entry
     return nodes
@@ -93,7 +88,14 @@ def write_overlay(overlay: dict[str, Any]) -> None:
     )
     DERIVED_FILE.write_text(
         header
-        + yaml.safe_dump(overlay, sort_keys=True, default_flow_style=False)
+        + yaml.safe_dump(
+            overlay,
+            sort_keys=True,
+            default_flow_style=False,
+            allow_unicode=True,  # keep "€5" readable in the file
+            width=100,
+        ),
+        encoding="utf-8",
     )
 
 

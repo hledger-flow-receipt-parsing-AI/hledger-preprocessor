@@ -11,84 +11,87 @@ generated_from:
   US-2b.5: us_2b_5.run.json
 nodes:
   img_atm_gbp:
-    desc: ATM withdrawal slip, GBP 100 withdrawn
+    desc: 'Photo of a cash machine slip: £100 taken out'
     label: atm_london.jpg
   img_coffee_cash:
-    desc: Coffee receipt, paid cash
+    desc: Photo of the coffee receipt, paid with cash
     label: coffee_cash.jpg
   img_ekoplaza_card:
-    desc: Ekoplaza receipt, paid by card
+    desc: Photo of the Ekoplaza receipt, paid by card
     label: ekoplaza_card.jpg
   img_return_item:
-    desc: Receipt with bought + returned items
+    desc: Photo of a receipt with something bought and something brought back
     label: return_item.jpg
   img_split_dinner:
-    desc: Restaurant receipt, split card + cash
+    desc: Photo of a restaurant receipt, paid partly by card and partly with cash
     label: split_dinner.jpg
   jrnl_coffee_cash:
-    desc: Debit food:coffee, credit wallet wallet
+    desc: You paid €5 for coffee with cash
     label: 'Expenses:Food:Coffee
 
-      20 EUR'
+      €5'
   jrnl_groceries_ekoplaza:
-    desc: Debit groceries:ekoplaza, credit triodos checking
+    desc: You paid €42.17 for groceries at Ekoplaza by card
     label: 'Expenses:Groceries:Ekoplaza
 
-      42.17 EUR'
+      €42.17'
   lbl_atm_100gbp:
-    desc: triodos checking debited EUR 117.5 at rate 1.175 into the wallet physical
-      wallet, ATM fee 0
+    desc: 'Saved answers: your Triodos checking account paid €117.50 for £100 in cash (1 euro = 0.8511
+      pounds). The cash went into your wallet. Cash machine fee: £0.'
     label: 'atm_london
 
-      GBP 100 withdrawn
+      £100 taken out
 
-      EUR 117.5 debited'
+      €117.50 from your bank'
   lbl_coffee_cash:
-    desc: wallet wallet, 2025-02-10, food:coffee
+    desc: 'Saved answers: you handed over €20 and got €15 change, so the coffee cost €5. Paid with cash
+      from your wallet on 10 February 2025.'
     label: 'coffee_cash
 
-      EUR 20 cash'
+      €5 with cash'
   lbl_dinner_split:
-    desc: triodos checking + wallet physical, 2025-04-05, food:restaurant
+    desc: 'Saved answers: the restaurant bill of €50 on 5 April 2025, €30 paid by card and €20 with cash'
     label: 'split_dinner
 
-      EUR 30 card
+      €30 by card
 
-      EUR 20 cash'
+      €20 with cash'
   lbl_ekoplaza_card_eur:
-    desc: triodos account, 2025-01-15, groceries:ekoplaza
+    desc: 'Saved answers: €42.17 for groceries at Ekoplaza on 15 January 2025, paid by card from your
+      Triodos checking account'
     label: 'ekoplaza_card
 
-      EUR 42.17 card'
+      €42.17 by card'
   lbl_return_item:
-    desc: triodos checking, 2025-03-01, clothing:store; net EUR 75 - 25
+    desc: 'Saved answers: €75 paid by card for clothing on 1 March 2025, €25 back for a returned item,
+      so you spent €50'
     label: 'return_item
 
-      EUR 75 paid
+      €75 paid
 
-      EUR 25 returned'
+      €25 back'
   nolbl_atm_100gbp:
-    desc: No receipt label JSON exists yet for the atm_london receipt
+    desc: No answers are saved yet for the atm_london slip
     label: 'atm_london
 
-      (no label)'
+      (no answers yet)'
   nolbl_coffee_cash:
-    desc: No receipt label JSON exists yet for the coffee_cash receipt
+    desc: No answers are saved yet for the coffee_cash receipt
     label: 'coffee_cash
 
-      (no label)'
+      (no answers yet)'
   nolbl_dinner_split:
-    desc: No receipt label JSON exists yet for the split_dinner receipt
+    desc: No answers are saved yet for the split_dinner receipt
     label: 'split_dinner
 
-      (no label)'
+      (no answers yet)'
   nolbl_ekoplaza_card_eur:
-    desc: No receipt label JSON exists yet for the ekoplaza_card receipt
+    desc: No answers are saved yet for the ekoplaza_card receipt
     label: 'ekoplaza_card
 
-      (no label)'
+      (no answers yet)'
   nolbl_return_item:
-    desc: No receipt label JSON exists yet for the return_item receipt
+    desc: No answers are saved yet for the return_item receipt
     label: 'return_item
 
-      (no label)'
+      (no answers yet)'

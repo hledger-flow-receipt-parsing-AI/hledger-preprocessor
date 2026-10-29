@@ -14,7 +14,7 @@
     "debited_currency": "EUR",
     "destination_account_type": "physical",
     "destination_bank": "wallet",
-    "exchange_rate": "1.175",
+    "exchange_rate": "0.8511",
     "image_stem": "atm_london",
     "n_account_transactions": 0,
     "returned_amount": "100",
@@ -32,7 +32,7 @@
     "withdrawn_amount": "100",
     "withdrawn_currency": "GBP"
   },
-  "fingerprint": "bfdc2dc37642df3d",
+  "fingerprint": "1cd648e56a805d03",
   "gif_video": "2b3_full_path",
   "label": {
     "ai_receipt_categorisation": null,
@@ -302,7 +302,7 @@
     "withdrawal_metadata": {
       "atm_operator_fee": 0.0,
       "bank_fx_fee": 0.0,
-      "exchange_rate": 1.175,
+      "exchange_rate": 0.8511,
       "source_account_transaction": {
         "account": {
           "account_holder": "at",

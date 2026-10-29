@@ -99,16 +99,16 @@ dag:
   node_bindings:
     img_ekoplaza_card:
       label: "{image_stem}.jpg"
-      desc: "Ekoplaza receipt, paid by card"
+      desc: "Photo of the {shop_name} receipt, paid {pay_method}"
     nolbl_ekoplaza_card_eur:
-      label: "{image_stem}\n(no label)"
-      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+      label: "{image_stem}\n(no answers yet)"
+      desc: "No answers are saved yet for the {image_stem} receipt"
     lbl_ekoplaza_card_eur:
-      label: "{image_stem}\n{currency} {amount} card"
-      desc: "{account_bank} account, {date}, {category}"
+      label: "{image_stem}\n{paid} {pay_method}"
+      desc: "Saved answers: {paid} for {category_top} at {shop_name} on {date_words}, paid {pay_method} from {account_words}"
     jrnl_groceries_ekoplaza:
-      label: "Expenses:{category_title}\n{amount} {currency}"
-      desc: "Debit {category}, credit {account_bank} checking"
+      label: "Expenses:{category_title}\n{paid}"
+      desc: "You paid {paid} for {category_top} at {shop_name} {pay_method}"
 
 recording:
   demo_dir: 2b_label_receipt

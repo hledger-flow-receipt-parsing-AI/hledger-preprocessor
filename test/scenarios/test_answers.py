@@ -48,7 +48,7 @@ def test_withdrawal_answers() -> None:
                     },
                     "source_currency": "EUR",
                     "amount_debited": "117.50",
-                    "exchange_rate": "1.175",
+                    "exchange_rate": "0.8511",  # 1 EUR = X GBP
                 },
                 "account": {"bank": "wallet", "account_type": "physical"},
                 "currency": "GBP",
@@ -71,7 +71,7 @@ def test_withdrawal_answers() -> None:
         answers["withdrawal_amount"] == (KIND_FLOAT, "117.50")
         or answers["withdrawal_amount"].value == "117.50"
     )
-    assert answers["exchange_rate"].value == "1.175"
+    assert answers["exchange_rate"].value == "0.8511"
     assert answers["atm_fee"].value == "0"
     assert answers["bank_account"].value == "2"  # at:wallet:physical
     assert answers["currency"].value == "11"  # GBP

@@ -39,7 +39,7 @@ DERIVED_FILE = Path(__file__).parent / "userstory_dag_derived.yaml"
 
 def load_dag_data(*, data_file: Path = DATA_FILE) -> Dict[str, Any]:
     """Load and return the full YAML data."""
-    with open(data_file) as f:
+    with open(data_file, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -49,7 +49,7 @@ def load_derived_overlay(
     """Load the generated ``{node_id: {label, desc}}`` overlay, or {}."""
     if not derived_file.exists():
         return {}
-    with open(derived_file) as f:
+    with open(derived_file, encoding="utf-8") as f:
         overlay = yaml.safe_load(f) or {}
     return overlay.get("nodes", {}) or {}
 

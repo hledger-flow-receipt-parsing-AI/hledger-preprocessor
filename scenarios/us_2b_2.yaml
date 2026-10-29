@@ -66,16 +66,18 @@ dag:
   node_bindings:
     img_coffee_cash:
       label: "{image_stem}.jpg"
-      desc: "Coffee receipt, paid cash"
+      desc: "Photo of the {category_leaf} receipt, paid {pay_method}"
     nolbl_coffee_cash:
-      label: "{image_stem}\n(no label)"
-      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+      label: "{image_stem}\n(no answers yet)"
+      desc: "No answers are saved yet for the {image_stem} receipt"
+    # {paid} is handed over minus change (display.py): the coffee cost 5,
+    # not the 20 note handed over.
     lbl_coffee_cash:
-      label: "{image_stem}\n{currency} {amount} cash"
-      desc: "{account_bank} wallet, {date}, {category}"
+      label: "{image_stem}\n{paid} {pay_method}"
+      desc: "Saved answers: you handed over {handed_over} and got {change_back} change, so the {category_leaf} cost {paid}. Paid {pay_method} from {account_words} on {date_words}."
     jrnl_coffee_cash:
-      label: "Expenses:{category_title}\n{amount} {currency}"
-      desc: "Debit {category}, credit {account_bank} wallet"
+      label: "Expenses:{category_title}\n{paid}"
+      desc: "You paid {paid} for {category_leaf} {pay_method}"
 
 recording:
   demo_dir: 2b_label_cash_receipt

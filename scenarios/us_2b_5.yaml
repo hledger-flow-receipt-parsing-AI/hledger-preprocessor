@@ -66,13 +66,13 @@ dag:
   node_bindings:
     img_return_item:
       label: "{image_stem}.jpg"
-      desc: "Receipt with bought + returned items"
+      desc: "Photo of a receipt with something bought and something brought back"
     nolbl_return_item:
-      label: "{image_stem}\n(no label)"
-      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+      label: "{image_stem}\n(no answers yet)"
+      desc: "No answers are saved yet for the {image_stem} receipt"
     lbl_return_item:
-      label: "{image_stem}\n{currency} {amount} paid\n{returned_currency} {returned_amount} returned"
-      desc: "{account_bank} {account_type}, {date}, {category}; net {currency} {amount} - {returned_amount}"
+      label: "{image_stem}\n{paid} paid\n{returned_money} back"
+      desc: "Saved answers: {paid} paid {pay_method} for {category_top} on {date_words}, {returned_money} back for a returned item, so you spent {spent}"
 
 recording:
   demo_dir: 2b_label_returned_items

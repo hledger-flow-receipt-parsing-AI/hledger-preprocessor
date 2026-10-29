@@ -276,7 +276,11 @@ def _load_golden(manifest: Manifest) -> dict[str, Any] | None:
 
 def _write_golden(manifest: Manifest, record: dict[str, Any]) -> None:
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
-    manifest.run_record_path.write_text(json.dumps(record, indent=2) + "\n")
+    # Sorted keys: the committed goldens are sorted, so a re-run diffs only
+    # what changed.
+    manifest.run_record_path.write_text(
+        json.dumps(record, indent=2, sort_keys=True) + "\n"
+    )
 
 
 def main(argv: list | None = None) -> int:

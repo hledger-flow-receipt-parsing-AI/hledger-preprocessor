@@ -65,13 +65,13 @@ dag:
   node_bindings:
     img_split_dinner:
       label: "{image_stem}.jpg"
-      desc: "Restaurant receipt, split card + cash"
+      desc: "Photo of a {category_leaf} receipt, paid partly {pay_method} and partly {pay_method_2}"
     nolbl_dinner_split:
-      label: "{image_stem}\n(no label)"
-      desc: "No receipt label JSON exists yet for the {image_stem} receipt"
+      label: "{image_stem}\n(no answers yet)"
+      desc: "No answers are saved yet for the {image_stem} receipt"
     lbl_dinner_split:
-      label: "{image_stem}\n{currency} {amount} card\n{currency_2} {amount_2} cash"
-      desc: "{account_bank} {account_type} + {account_bank_2} {account_type_2}, {date}, {category}"
+      label: "{image_stem}\n{paid} {pay_method}\n{paid_2} {pay_method_2}"
+      desc: "Saved answers: the {category_leaf} bill of {paid_total} on {date_words}, {paid} paid {pay_method} and {paid_2} {pay_method_2}"
 
 recording:
   demo_dir: 2b_label_split_payment
