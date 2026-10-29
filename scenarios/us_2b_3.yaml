@@ -25,8 +25,6 @@ fixtures:
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
       - "20-03-2025,NL79 TRIO 0379 2834 09,-117.50,debit,ATM London,NL456,IC,cash:atm_withdrawal,882.50"
-  # Label JSON fixture used only to render the seeded receipt image.
-  receipt_label_seed: atm_london_gbp.json
   receipt_image_stem: atm_london
 
 script:
@@ -100,3 +98,8 @@ recording:
     starting_journal: start_2024_1000eur
     bank_csv: csv_atm_gbp_11750
   stitch: [config, categories, starting_journal, bank_csv, tui]
+
+# TUI questions that have no text on this receipt image (an ATM slip has no subtotal / tax lines);
+# the site highlights nothing while the TUI asks them.
+receipt:
+  no_box: [subtotal, total_tax]

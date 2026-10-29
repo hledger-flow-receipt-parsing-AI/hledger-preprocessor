@@ -24,8 +24,6 @@ fixtures:
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
       - "01-03-2025,NL79 TRIO 0379 2834 09,-50.00,debit,H&M,NL456,IC,clothing:store,950.00"
-  # Label JSON fixture used only to render the seeded receipt image.
-  receipt_label_seed: return_item.json
   receipt_image_stem: return_item
 
 script:
@@ -93,3 +91,8 @@ recording:
     starting_journal: start_2024_1000eur
     bank_csv: csv_return_5000
   stitch: [config, categories, starting_journal, bank_csv, tui]
+
+# TUI questions that have no text on this receipt image (card payment without change; the return block pays nothing (its refund line is the change_2 box));
+# the site highlights nothing while the TUI asks them.
+receipt:
+  no_box: [change, amount_2, currency_2]

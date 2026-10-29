@@ -207,12 +207,15 @@ def run(manifest: Manifest, base_dir: str | None = None) -> dict[str, Any]:
         answers = to_answers(manifest=manifest, config_path=paths["config"])
         recording = manifest.data.get("recording", {})
         markers = recording.get("node_markers", {})
+        mismatch = dict(manifest.script.get("mismatch") or {})
+        if mismatch and markers.get("match_cli"):
+            mismatch["node_marker"] = markers["match_cli"]
         try:
             run_label_receipt_demo(
                 paths["config"],
                 demo_values,
                 answers=answers,
-                mismatch=manifest.script.get("mismatch"),
+                mismatch=mismatch or None,
                 marker_img=markers.get("img", "img_ekoplaza_card"),
                 marker_nolbl=markers.get("nolbl", "nolbl_ekoplaza_card_eur"),
                 marker_tui=recording.get("tui_node", "tui_ekoplaza_card_eur"),

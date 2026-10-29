@@ -30,7 +30,17 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 
-def setup_demo_environment(base_dir: str = "/tmp/hledger_demo") -> dict:
+def default_demo_root() -> str:
+    """``$HLEDGER_DEMO_ROOT`` or ``<tmpdir>/hledger_demo`` (portable)."""
+    import os
+    import tempfile
+
+    return os.environ.get("HLEDGER_DEMO_ROOT") or str(
+        Path(tempfile.gettempdir()) / "hledger_demo"
+    )
+
+
+def setup_demo_environment(base_dir: str | None = None) -> dict:
     """Create a complete demo environment with all necessary files.
 
     The environment is idempotent — running it twice overwrites the previous
@@ -46,6 +56,9 @@ def setup_demo_environment(base_dir: str = "/tmp/hledger_demo") -> dict:
     from hledger_preprocessor.config.load_config import load_config
     from scenarios.harness import load_manifest
     from scenarios.harness.materialize import materialize
+
+    if base_dir is None:
+        base_dir = default_demo_root()
 
     # Materialise the US-2b.1 fixtures (config, categories, CSV, journal,
     # hledger-flow import structure, and the card receipt image).

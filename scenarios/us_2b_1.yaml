@@ -50,10 +50,8 @@ fixtures:
     rows:
       - "15-01-2025,NL79 TRIO 0379 2834 09,-42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,1000.00"
 
-  # Source label JSON in test/fixtures/receipts/ — its raw_img_filepaths give
-  # the receipt image that gets seeded (unlabelled) into the input dir.  The
-  # run then RE-creates the label from scratch via the TUI.
-  receipt_label_seed: groceries_ekoplaza_card.json
+  # The receipt image the TUI labels is rendered from this manifest
+  # (gifs/automation/receipt_renderer.py) and named <receipt_image_stem>.jpg.
   receipt_image_stem: ekoplaza_card
 
 # ── Scripted TUI answers: the ONE place these live (semantic, not positional).
@@ -131,3 +129,8 @@ recording:
     starting_journal: start_2024_1000eur
     bank_csv: csv_ekoplaza_4217_jan15
   stitch: [config, categories, starting_journal, bank_csv, tui]
+
+# TUI questions that have no text on this receipt image (card payment: the receipt prints no change line);
+# the site highlights nothing while the TUI asks them.
+receipt:
+  no_box: [change]

@@ -22,8 +22,6 @@ fixtures:
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
       - "05-04-2025,NL79 TRIO 0379 2834 09,-30.00,debit,Restaurant De Kas,NL456,IC,food:restaurant,970.00"
-  # Label JSON fixture used only to render the seeded receipt image.
-  receipt_label_seed: split_dinner.json
   receipt_image_stem: split_dinner
 
 script:
@@ -92,3 +90,8 @@ recording:
     starting_journal: start_2024_1000eur
     bank_csv: csv_split_dinner_30
   stitch: [config, categories, starting_journal, bank_csv, tui]
+
+# TUI questions that have no text on this receipt image (both payments are exact: no change line on the receipt);
+# the site highlights nothing while the TUI asks them.
+receipt:
+  no_box: [change, change_2]

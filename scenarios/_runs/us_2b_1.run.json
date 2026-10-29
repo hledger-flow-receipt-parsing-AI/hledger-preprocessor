@@ -8,11 +8,18 @@
     "change": "0",
     "currency": "EUR",
     "date": "2025-01-15",
-    "image_stem": "example_card",
+    "image_stem": "ekoplaza_card",
+    "n_account_transactions": 1,
+    "shop_city": "Timboektoe",
+    "shop_country": "Belgie",
+    "shop_house_nr": "89",
     "shop_name": "Ekoplaza",
+    "shop_street": "Groenerstraat",
+    "shop_zipcode": "7898BA",
     "tax": "7.35",
     "the_date": "2025-01-15T10:30:00"
   },
+  "fingerprint": "a79a405a512c7ca5",
   "gif_video": "2b1_full_path",
   "label": {
     "ai_receipt_categorisation": null,
@@ -65,7 +72,7 @@
               ]
             ]
           },
-          "date_format": null,
+          "date_format": "dmy",
           "decimal_format": "dot",
           "input_csv_filename": "triodos_2025.csv",
           "is_crypto": false,
@@ -172,7 +179,7 @@
     },
     "net_returned_items": null,
     "raw_img_filepaths": [
-      "<ROOT>/receipt_images_input/example_card.jpg"
+      "<ROOT>/receipt_images_input/ekoplaza_card.jpg"
     ],
     "receipt_category": "groceries:ekoplaza",
     "receipt_owner_address": null,

@@ -178,13 +178,11 @@ check_deps() {
     fi
 
     if [[ -n "$DO_GIFS" || -n "$DO_GIFS_STANDALONE" || -n "$DO_GIFS_CONFIG" || -n "$DO_SINGLE_GIF" ]]; then
-        command -v asciinema &>/dev/null   || missing+=("asciinema")
-        command -v gifsicle  &>/dev/null   || warn "gifsicle not found — GIF optimization will be skipped"
-        command -v ffmpeg    &>/dev/null    || warn "ffmpeg not found — MP4 conversion will be skipped"
-
-        # Check for agg (asciinema-agg)
-        if ! command -v asciinema-agg &>/dev/null && ! command -v agg &>/dev/null; then
-            missing+=("asciinema-agg (pip install agg)")
+        # One place knows what recording needs (asciinema, agg, ffmpeg, the
+        # Python stack, hledger); it also installs them without --check.
+        if ! "$GIFS_DIR/scripts/ensure_tools.sh" --check; then
+            error "Recording tools missing — run: gifs/scripts/ensure_tools.sh"
+            exit 1
         fi
     fi
 
@@ -195,7 +193,9 @@ check_deps() {
 }
 
 # ================================ Auto-Config =================================
-DEFAULT_CONFIG="/tmp/hledger_demo/config.yaml"
+# Demo environment for the non-scenario demos (4_run_pipeline, 5_show_plots).
+HLEDGER_DEMO_ROOT="${HLEDGER_DEMO_ROOT:-${TMPDIR:-/tmp}/hledger_demo}"
+DEFAULT_CONFIG="${HLEDGER_DEMO_ROOT}/config.yaml"
 
 ensure_config() {
     # If --config was given, use it as-is.
@@ -212,7 +212,7 @@ ensure_config() {
     fi
 
     cd "$SCRIPT_DIR"
-    python -m gifs.automation.setup_test_environment
+    HLEDGER_DEMO_ROOT="$HLEDGER_DEMO_ROOT" python -m gifs.automation.setup_test_environment
     CONFIG_PATH="$DEFAULT_CONFIG"
     log "Using auto-generated config: $CONFIG_PATH"
 }

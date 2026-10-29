@@ -278,6 +278,11 @@ layers:
         desc: "Card portion of 50 EUR split dinner"
         used_by: [test]
 
+      - id: csv_return_5000
+        label: "H&M\n-50.00 EUR (01-03)"
+        desc: "Triodos CSV row: H&M, 50.00 EUR debited on 2025-03-01 — the net of 75 bought minus 25 returned"
+        used_by: [test, demo]
+
       - id: csv_swapped_date
         label: "Triodos -25.00 EUR\n2025-05-01 BookShop"
         desc: "Receipt entered as 01-05 but meant 05-01"
@@ -442,9 +447,10 @@ layers:
         label: "TUI label\nekoplaza_card"
         desc: "Label ekoplaza card receipt via TUI based on image"
         used_by: [test, demo]
+        # Sub-components are the TUI question ids (tui-image-labeller); the
+        # recording's focus markers and the receipt boxes use the same names.
         components: &lbl_components
-          - {id: date, label: "Receipt date"}
-          - {id: time, label: "Receipt time"}
+          - {id: date, label: "Receipt date and time"}
           - {id: category, label: "Expense category"}
           - {id: bank_account, label: "Bank / wallet"}
           - {id: currency, label: "Currency"}
@@ -456,7 +462,8 @@ layers:
           - {id: shop_zipcode, label: "Zip code"}
           - {id: shop_city, label: "City"}
           - {id: shop_country, label: "Country"}
-          - {id: tax, label: "Tax (BTW)"}
+          - {id: subtotal, label: "Subtotal"}
+          - {id: total_tax, label: "Tax (BTW)"}
 
       - id: tui_ekoplaza_cash_eur
         label: "TUI label\nekoplaza_cash"
@@ -472,6 +479,26 @@ layers:
         label: "TUI label\natm_100gbp"
         desc: "Label ATM withdrawal receipt via TUI"
         used_by: [test, demo]
+        components:
+          - {id: date, label: "Receipt date and time"}
+          - {id: is_withdrawal, label: "Is this a withdrawal?"}
+          - {id: withdrawal_source, label: "Source account"}
+          - {id: withdrawal_currency, label: "Source currency"}
+          - {id: withdrawal_amount, label: "Amount debited"}
+          - {id: bank_account, label: "Destination wallet"}
+          - {id: currency, label: "Withdrawn currency"}
+          - {id: change, label: "Amount withdrawn"}
+          - {id: atm_fee, label: "ATM fee"}
+          - {id: bank_fee, label: "Bank fee"}
+          - {id: exchange_rate, label: "Exchange rate"}
+          - {id: shop_name, label: "Shop name"}
+          - {id: shop_street, label: "Street"}
+          - {id: shop_house_nr, label: "House number"}
+          - {id: shop_zipcode, label: "Zip code"}
+          - {id: shop_city, label: "City"}
+          - {id: shop_country, label: "Country"}
+          - {id: subtotal, label: "Subtotal"}
+          - {id: total_tax, label: "Tax (BTW)"}
 
       - id: tui_atm_200gbp_fee
         label: "TUI label\natm_200gbp"
@@ -491,17 +518,58 @@ layers:
       - id: tui_coffee_cash
         label: "TUI label\ncoffee_cash"
         desc: "Label coffee receipt via TUI"
-        used_by: [test]
+        used_by: [test, demo]
+        components: *lbl_components
 
       - id: tui_dinner_split
         label: "TUI label\ndinner_split"
         desc: "Label dinner split receipt via TUI"
-        used_by: [test]
+        used_by: [test, demo]
+        components:
+          - {id: date, label: "Receipt date and time"}
+          - {id: category, label: "Expense category"}
+          - {id: bank_account, label: "Card account"}
+          - {id: currency, label: "Currency"}
+          - {id: amount, label: "Amount by card"}
+          - {id: change, label: "Change returned"}
+          - {id: add_another, label: "Add another account?"}
+          - {id: bank_account_2, label: "Cash wallet"}
+          - {id: currency_2, label: "Currency (cash)"}
+          - {id: amount_2, label: "Amount in cash"}
+          - {id: change_2, label: "Change returned (cash)"}
+          - {id: shop_name, label: "Shop name"}
+          - {id: shop_street, label: "Street"}
+          - {id: shop_house_nr, label: "House number"}
+          - {id: shop_zipcode, label: "Zip code"}
+          - {id: shop_city, label: "City"}
+          - {id: shop_country, label: "Country"}
+          - {id: subtotal, label: "Subtotal"}
+          - {id: total_tax, label: "Tax (BTW)"}
 
       - id: tui_return_item
         label: "TUI label\nreturn_item"
         desc: "Label return receipt via TUI"
-        used_by: [test]
+        used_by: [test, demo]
+        components:
+          - {id: date, label: "Receipt date and time"}
+          - {id: category, label: "Expense category"}
+          - {id: bank_account, label: "Card account"}
+          - {id: currency, label: "Currency"}
+          - {id: amount, label: "Amount paid"}
+          - {id: change, label: "Change returned"}
+          - {id: add_another, label: "Add the return"}
+          - {id: bank_account_2, label: "Refund account"}
+          - {id: currency_2, label: "Refund currency"}
+          - {id: amount_2, label: "Amount paid (return)"}
+          - {id: change_2, label: "Amount refunded"}
+          - {id: shop_name, label: "Shop name"}
+          - {id: shop_street, label: "Street"}
+          - {id: shop_house_nr, label: "House number"}
+          - {id: shop_zipcode, label: "Zip code"}
+          - {id: shop_city, label: "City"}
+          - {id: shop_country, label: "Country"}
+          - {id: subtotal, label: "Subtotal"}
+          - {id: total_tax, label: "Tax (BTW)"}
 
       - id: tui_delayed_shop
         label: "TUI label\ndelayed_shop"
@@ -1278,7 +1346,7 @@ stories:
     paths:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, jrnl_groceries_ekoplaza]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, jrnl_groceries_ekoplaza]
+      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur]
     segment_nodes: [img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur]
     gif_video: 2b1_full_path
 
@@ -1310,7 +1378,7 @@ stories:
     paths:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, img_coffee_cash, nolbl_coffee_cash, tui_coffee_cash, lbl_coffee_cash, jrnl_coffee_cash]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, img_coffee_cash, nolbl_coffee_cash, tui_coffee_cash, lbl_coffee_cash]
+      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, img_coffee_cash, nolbl_coffee_cash, tui_coffee_cash, lbl_coffee_cash]
     segment_nodes: [img_coffee_cash, nolbl_coffee_cash, tui_coffee_cash, lbl_coffee_cash]
 
   - id: US-2b.3
@@ -1318,9 +1386,11 @@ stories:
     section: "Step 2b: Receipt Labelling"
     status: null
     as_a: >-
-      user who bought lunch in London for 12.50 GBP but my bank account is in EUR
+      user who withdrew 100 GBP from a London ATM with my Triodos card, whose
+      account is in EUR
     i_want: >-
-      label the receipt with the GBP amount and GBP currency
+      label the withdrawal with the GBP amount received, the EUR amount debited
+      and the exchange rate
     so_that: >-
       the matching algorithm later knows to apply a currency conversion when
       searching my EUR bank CSV.
@@ -1337,12 +1407,12 @@ stories:
     colour: "#FF5722"
     pattern: solid
     receipt_image: "atm_london.png"
-    data_use: test
+    data_use: both
     gif_video: 2b3_full_path
     paths:
       - [acct_triodos_csv, acct_eur_wallet, acct_gbp_wallet, acct_btc_wallet, acct_gold_wallet, acct_silver_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_atm_gbp_11750, img_atm_gbp, nolbl_atm_100gbp, tui_atm_100gbp, lbl_atm_100gbp, jrnl_wallet_gbp, jrnl_triodos_debit_gbp]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, acct_gbp_wallet, acct_btc_wallet, acct_gold_wallet, acct_silver_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_atm_gbp_11750, img_atm_gbp, nolbl_atm_100gbp, tui_atm_100gbp, lbl_atm_100gbp, jrnl_wallet_gbp, jrnl_triodos_debit_gbp]
+      - [acct_triodos_csv, acct_eur_wallet, acct_gbp_wallet, acct_btc_wallet, acct_gold_wallet, acct_silver_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_atm_gbp_11750, img_atm_gbp, nolbl_atm_100gbp, tui_atm_100gbp, lbl_atm_100gbp]
     segment_nodes: [img_atm_gbp, nolbl_atm_100gbp, tui_atm_100gbp, lbl_atm_100gbp]
 
   - id: US-2b.4
@@ -1383,7 +1453,7 @@ stories:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_extended, start_2024_1000eur, csv_split_dinner_30, img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split, jrnl_dinner_split_card]
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_extended, start_2024_1000eur, img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split, jrnl_dinner_split_cash]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_extended, img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split]
+      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_extended, start_2024_1000eur, csv_split_dinner_30, img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split]
     segment_nodes: [img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split]
 
   - id: US-2b.5
@@ -1413,9 +1483,9 @@ stories:
     receipt_image: "return_item.png"
     gif_video: 2b5_full_path
     paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, img_return_item, nolbl_return_item, tui_return_item, lbl_return_item, jrnl_return_net]
+      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_return_5000, img_return_item, nolbl_return_item, tui_return_item, lbl_return_item, jrnl_return_net]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, img_return_item, nolbl_return_item, tui_return_item, lbl_return_item]
+      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_return_5000, img_return_item, nolbl_return_item, tui_return_item, lbl_return_item]
     segment_nodes: [img_return_item, nolbl_return_item, tui_return_item, lbl_return_item]
 
   - id: US-2b.6
@@ -1584,7 +1654,7 @@ stories:
     paths:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_tui_widen_date, jrnl_groceries_ekoplaza]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_tui_widen_date, jrnl_groceries_ekoplaza]
+      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, out_tui_widen_date, lbl_ekoplaza_card_eur]
     segment_nodes: [match_default, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_tui_widen_date]
 
 
@@ -1593,6 +1663,7 @@ stories:
   # =========================================================================
   - id: US-3.1
     title: "Auto-match a simple same-currency receipt"
+    gif_video: 3_match_receipt_to_csv
     section: "Step 3: Receipt-to-CSV Transaction Matching"
     status: null
     as_a: >-
@@ -1629,11 +1700,12 @@ stories:
       cat_basic: [groceries]
       match_default: [days, amount_range, days_month_swap]
       start_2024_1000eur: [opening_balance, base_currency]
-      lbl_ekoplaza_card_eur: [date, time, category, bank_account, currency, amount, change, shop_name, shop_street, shop_house_nr, shop_zipcode, shop_city, shop_country, tax]
+      lbl_ekoplaza_card_eur: [date, category, bank_account, currency, amount, change, shop_name, shop_street, shop_house_nr, shop_zipcode, shop_city, shop_country, total_tax]
     segment_nodes: [csv_ekoplaza_4217_jan15, lbl_ekoplaza_card_eur, out_auto_1hit]
 
   - id: US-3.2
     title: "Match a foreign-currency withdrawal receipt to a bank CSV in a different currency"
+    gif_video: 3b_foreign_currency_match
     section: "Step 3: Receipt-to-CSV Transaction Matching"
     status: null
     as_a: >-
@@ -1677,6 +1749,7 @@ stories:
 
   - id: US-3.3
     title: "Match when no candidates are found (widen date range)"
+    gif_video: 3c_widen_date_match
     section: "Step 3: Receipt-to-CSV Transaction Matching"
     status: null
     as_a: >-
@@ -1766,6 +1839,7 @@ stories:
 
   - id: US-3.6
     title: "Disambiguate when multiple matches are found (2-14 candidates)"
+    gif_video: 3d_disambiguate_match
     section: "Step 3: Receipt-to-CSV Transaction Matching"
     status: null
     as_a: >-
@@ -2055,6 +2129,7 @@ stories:
   # =========================================================================
   - id: US-4.1
     title: "Run the full pipeline end-to-end"
+    gif_video: 4_run_pipeline_dracula
     section: "Step 4: Pipeline Execution"
     status: null
     as_a: >-
@@ -2301,6 +2376,7 @@ stories:
   # =========================================================================
   - id: US-5.1
     title: "Generate a Sankey diagram of money flows"
+    gif_video: 5_show_plots_dracula
     section: "Step 5: Visualisation"
     status: null
     as_a: >-
@@ -2329,6 +2405,7 @@ stories:
 
   - id: US-5.2
     title: "Generate a Treemap of spending by category"
+    gif_video: 5_show_plots_dracula
     section: "Step 5: Visualisation"
     status: null
     as_a: >-

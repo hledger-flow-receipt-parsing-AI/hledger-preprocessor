@@ -9,10 +9,17 @@
     "currency": "EUR",
     "date": "2025-02-10",
     "image_stem": "coffee_cash",
-    "shop_name": "KoffieLeute",
+    "n_account_transactions": 1,
+    "shop_city": "Utrecht",
+    "shop_country": "Netherlands",
+    "shop_house_nr": "12",
+    "shop_name": "Koffie Leute",
+    "shop_street": "Oudegracht",
+    "shop_zipcode": "3511AB",
     "tax": "0.87",
     "the_date": "2025-02-10T08:15:00"
   },
+  "fingerprint": "611e119849ab1b6c",
   "gif_video": "2b2_full_path",
   "label": {
     "ai_receipt_categorisation": null,
@@ -65,7 +72,7 @@
               ]
             ]
           },
-          "date_format": null,
+          "date_format": "dmy",
           "decimal_format": "dot",
           "input_csv_filename": "triodos_2025.csv",
           "is_crypto": false,
@@ -184,7 +191,7 @@
         "street": "Oudegracht",
         "zipcode": "3511AB"
       },
-      "name": "KoffieLeute",
+      "name": "Koffie Leute",
       "shop_account_nr": null
     },
     "subtotal": null,

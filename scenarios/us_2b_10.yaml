@@ -27,8 +27,6 @@ fixtures:
       - "18-01-2025,NL79 TRIO 0379 2834 09,-42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,957.83"
     # The 3-day posting delay is the point of this story.
     expect_mismatch: true
-  # Label JSON fixture used only to render the seeded receipt image.
-  receipt_label_seed: groceries_ekoplaza_card.json
   receipt_image_stem: ekoplaza_card
 
 script:
@@ -79,7 +77,8 @@ recording:
   demo_dir: 2b_label_receipt_mismatch
   title: "Step 2b.10: Inline Matching CLI (Mismatch)"
   tui_node: tui_ekoplaza_card_eur
-  node_markers: {img: img_ekoplaza_card, nolbl: nolbl_ekoplaza_card_eur, lbl: lbl_ekoplaza_card_eur}
+  # match_cli: the DAG outcome node marked when the inline matching CLI opens.
+  node_markers: {img: img_ekoplaza_card, nolbl: nolbl_ekoplaza_card_eur, lbl: lbl_ekoplaza_card_eur, match_cli: out_tui_widen_date}
   after_state_field: ".net_bought_items.account_transactions[0].tendered_amount_out"
   segment_markers:
     config:
@@ -92,3 +91,8 @@ recording:
     starting_journal: start_2024_1000eur
     bank_csv: csv_ekoplaza_4217_jan18
   stitch: [config, categories, starting_journal, bank_csv, tui]
+
+# TUI questions that have no text on this receipt image (card payment: the receipt prints no change line);
+# the site highlights nothing while the TUI asks them.
+receipt:
+  no_box: [change]

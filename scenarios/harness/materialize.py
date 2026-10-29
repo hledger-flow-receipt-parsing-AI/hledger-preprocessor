@@ -13,7 +13,6 @@ scenarios use other templates this helper should derive it from the config.
 
 from __future__ import annotations
 
-import json
 import shutil
 import textwrap
 from pathlib import Path
@@ -183,11 +182,6 @@ def materialize(manifest: Manifest, base_dir: str) -> dict[str, str]:
     """
     # Imports that pull in the heavy hledger stack are deferred so that merely
     # importing this module (e.g. for its docstring) stays cheap.
-    from test.helpers import seed_receipt_images_only
-
-    from hledger_preprocessor.config.Config import Config
-    from hledger_preprocessor.config.load_config import load_config
-
     root = Path(base_dir)
     if root.exists():
         shutil.rmtree(root)
@@ -228,31 +222,28 @@ def materialize(manifest: Manifest, base_dir: str) -> dict[str, str]:
     _write_import_structure(root=root, config_dict=config_dict)
     check_bank_csv_dates(manifest=manifest, config_dict=config_dict)
 
-    # 4. Seed receipt image(s) — NO labels; the run recreates them.
-    config: Config = load_config(
-        config_path=str(config_path), pre_processed_output_dir=None
+    # 4. Seed the receipt image — NO label; the run recreates it.  The image
+    #    is rendered from the manifest by the same renderer that produces the
+    #    site's receipt pane and highlight boxes, named after
+    #    ``receipt_image_stem`` so DAG, page and label all name one file.
+    from gifs.automation.receipt_renderer import render, view_from_manifest
+
+    stem = fixtures.get("receipt_image_stem")
+    if not stem:
+        raise ValueError(
+            f"{manifest.id}: fixtures.receipt_image_stem is required"
+        )
+    image, _boxes = render(view=view_from_manifest(manifest=manifest))
+    dir_paths = config_dict["dir_paths"]
+    image.convert("RGB").save(
+        root / dir_paths["receipt_images_input_dir"] / f"{stem}.jpg", "JPEG"
     )
-    fixtures_dir = REPO_ROOT / "test" / "fixtures" / "receipts"
-    seed = json.loads(
-        (fixtures_dir / fixtures["receipt_label_seed"]).read_text()
+    image.convert("RGB").save(
+        root
+        / dir_paths["receipt_images_processed_dir"]
+        / f"{stem}_cropped.jpg",
+        "JPEG",
     )
-    stem = (
-        fixtures.get("receipt_image_stem")
-        or Path(
-            seed.get("raw_img_filepath")
-            or seed.get("raw_img_filepaths", ["receipt.jpg"])[0]
-        ).stem
-    )
-    # The image the TUI labels is named after the manifest's stem so the DAG,
-    # the site's receipt pane and the label JSON all refer to the same file.
-    seed.pop("raw_img_filepath", None)
-    seed["raw_img_filepaths"] = [
-        str(root / "receipt_images_input" / f"{stem}.jpg")
-    ]
-    seed_path = root / "_seed_label.json"
-    seed_path.write_text(json.dumps(seed))
-    seed_receipt_images_only(config=config, source_json_paths=[seed_path])
-    seed_path.unlink()
 
     return {
         "config": str(config_path),
