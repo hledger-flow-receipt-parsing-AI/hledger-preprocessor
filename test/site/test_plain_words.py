@@ -9,7 +9,6 @@ layer, the "Segment" view name) and for the keyboard-shortcut hints.
 
 import json
 import re
-import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -91,26 +90,6 @@ def test_rewrite_is_idempotent_and_never_doubles_words() -> None:
         assert plain(text=once) == once, text
         if DOUBLED.search(once) and not DOUBLED.search(text):
             pytest.fail(f"{text!r} became {once!r}")
-
-
-@pytest.fixture(scope="module")
-def built_site(tmp_path_factory) -> Path:
-    out = tmp_path_factory.mktemp("site")
-    subprocess.run(
-        [
-            sys.executable,
-            "generate_site.py",
-            "--output",
-            str(out),
-            # reference videos by URL instead of copying them (faster)
-            "--media-base-url",
-            "https://media.invalid",
-        ],
-        cwd=DAG_DIR,
-        check=True,
-        capture_output=True,
-    )
-    return out
 
 
 def _pages(site: Path) -> list[Path]:

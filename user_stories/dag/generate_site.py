@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
+from animation.page import figure_html, story_anim_css, story_anim_js
+from animation.storyboard import story_animation
 from plain_words import plain, replace_story_refs
 from story_components import (
     build_node_index,
@@ -100,7 +102,7 @@ STORY_TEXT_FIELDS = ("title", "as_a", "i_want", "so_that", "no_dag_reason")
 
 @typechecked
 def make_plain_say(*, stories: List[Dict]) -> Any:
-    """Return ``say(text) -> str``: plain words, and story numbers replaced
+    """Return ``say(text=...) -> str``: plain words, and story numbers replaced
     by the stories' titles (see plain_words.py)."""
     titles = {s["id"]: plain(text=s.get("title", "")) for s in stories}
     step_names: Dict[str, str] = {}
@@ -108,7 +110,8 @@ def make_plain_say(*, stories: List[Dict]) -> Any:
         step = s["id"].split("-", 1)[-1].split(".", 1)[0]
         step_names.setdefault(step, plain(text=s.get("section", "")))
 
-    def say(text: str) -> str:
+    @typechecked
+    def say(*, text: str) -> str:
         return replace_story_refs(
             text=plain(text=text), titles=titles, step_names=step_names
         )
@@ -132,18 +135,18 @@ def plain_site_data(*, data: Dict[str, Any]) -> Dict[str, Any]:
     for story in out.get("stories", []):
         for key in STORY_TEXT_FIELDS:
             if isinstance(story.get(key), str):
-                story[key] = say(story[key])
+                story[key] = say(text=story[key])
         if story.get("acceptance_criteria"):
             story["acceptance_criteria"] = [
-                say(str(ac)) for ac in story["acceptance_criteria"]
+                say(text=str(ac)) for ac in story["acceptance_criteria"]
             ]
     for layer in out.get("layers", []):
-        layer["label"] = say(layer["label"])
+        layer["label"] = say(text=layer["label"])
         for node in layer.get("nodes", []):
-            node["label"] = say(node["label"])
-            node["desc"] = say(node.get("desc", ""))
+            node["label"] = say(text=node["label"])
+            node["desc"] = say(text=node.get("desc", ""))
             for comp in node.get("components", None) or []:
-                comp["label"] = say(comp["label"])
+                comp["label"] = say(text=comp["label"])
     return out
 
 
@@ -151,9 +154,21 @@ def plain_site_data(*, data: Dict[str, Any]) -> Dict[str, Any]:
 def plain_node_index(*, node_index: Dict[str, Dict], say: Any) -> None:
     """Plain words for the derived overlay values merged into the index."""
     for info in node_index.values():
-        info["label"] = say(info["label"])
-        info["desc"] = say(info.get("desc", ""))
-        info["layer_label"] = say(info.get("layer_label", ""))
+        info["label"] = say(text=info["label"])
+        info["desc"] = say(text=info.get("desc", ""))
+        info["layer_label"] = say(text=info.get("layer_label", ""))
+
+
+@typechecked
+def scenario_facts(*, story_id: str) -> Dict[str, Any]:
+    """Facts of the story's real scenario run (golden record); {} when the
+    story has no scenario."""
+    from scenarios.harness.manifest import all_manifests
+
+    manifest = next((m for m in all_manifests() if m.id == story_id), None)
+    if manifest is None or not manifest.run_record_path.exists():
+        return {}
+    return json.loads(manifest.run_record_path.read_text())["facts"]
 
 
 @typechecked
@@ -163,20 +178,39 @@ def story_captions(
     """Plain caption per TUI question the story's video shows, filled from
     the story's real scenario run; {} for stories without one."""
     from scenarios.harness.display import captions_for_run
-    from scenarios.harness.manifest import all_manifests
 
     asked = [
         key.split("__", 1)[1]
         for key in sorted(timestamps, key=timestamps.__getitem__)
         if key.startswith("tui_") and "__" in key
     ]
-    if not asked:
+    facts = scenario_facts(story_id=story_id)
+    if not asked or not facts:
         return {}
-    manifest = next((m for m in all_manifests() if m.id == story_id), None)
-    if manifest is None or not manifest.run_record_path.exists():
-        return {}
-    facts = json.loads(manifest.run_record_path.read_text())["facts"]
     return captions_for_run(facts=facts, question_ids=asked)
+
+
+@typechecked
+def story_animation_svg(
+    *,
+    story: Dict[str, Any],
+    node_index: Dict[str, Dict],
+    captions: Dict[str, str],
+    receipt_image: Optional[str],
+) -> str:
+    """The story's explainer animation (animation/), drawn with the plain
+    values of its real run when it has one."""
+    from scenarios.harness.display import display_facts
+
+    facts = scenario_facts(story_id=story["id"])
+    values = {**facts, **display_facts(facts=facts)} if facts else {}
+    return story_animation(
+        story=story,
+        node_index=node_index,
+        values=values,
+        captions=captions,
+        receipt_png=RECEIPTS_ROOT / receipt_image if receipt_image else None,
+    )
 
 
 def dag_stories(*, stories: List[Dict]) -> List[Dict]:
@@ -3796,6 +3830,7 @@ def generate_story_html(
     journal_section_html: Optional[str] = None,
     captions: Optional[Dict[str, str]] = None,
     layer_labels: Optional[Dict[str, str]] = None,
+    animation_svg: Optional[str] = None,
 ) -> str:
     sid = story["id"]
     head = _html_head(title=f"{story['title']} — hledger-preprocessor")
@@ -3823,6 +3858,9 @@ def generate_story_html(
 
     # -- Compact story header with receipt image floated left --
     main += f'<div class="story-header" style="border-left-color:{colour}">\n'
+    if animation_svg:
+        # The story as a short cartoon, top right beside the receipt.
+        main += figure_html(svg=animation_svg, story_id=sid)
 
     if receipt_image:
         # Receipt image in its own zoom pane, floated left.
@@ -4047,12 +4085,21 @@ def generate_story_html(
     ts_json = json.dumps(timestamps)
     captions_json = json.dumps(captions or {}, ensure_ascii=False)
     layers_json = json.dumps(layer_labels or {}, ensure_ascii=False)
+    node_layers_json = json.dumps(
+        {
+            nid: node_index[nid]["layer"]
+            for nid in node_path
+            if nid in node_index
+        }
+    )
     js_block = (
         f"<script>\nconst TIMESTAMPS = {ts_json};\n"
         f"const CAPTIONS = {captions_json};\n"
-        f"const LAYER_LABELS = {layers_json};\n</script>\n"
+        f"const LAYER_LABELS = {layers_json};\n"
+        f"const NODE_LAYERS = {node_layers_json};\n</script>\n"
         f'<script src="../assets/js/dag-sync.js"></script>\n'
         f'<script src="../assets/js/zoom-pane.js"></script>\n'
+        f'<script src="../assets/js/story-anim.js"></script>\n'
         "<script>\n"
         "(function() {\n"
         "  function matchLeftCol() {\n"
@@ -4135,10 +4182,13 @@ def copy_assets(
                 shutil.copy2(img_file, receipt_dir / img_file.name)
 
     # Write CSS and JS
-    (css_dir / "style.css").write_text(generate_css(dim_opacity=dim_opacity))
+    (css_dir / "style.css").write_text(
+        generate_css(dim_opacity=dim_opacity) + story_anim_css()
+    )
     (js_dir / "dag-sync.js").write_text(generate_js())
     (js_dir / "dag-explorer.js").write_text(generate_explorer_js())
     (js_dir / "zoom-pane.js").write_text(generate_zoom_js())
+    (js_dir / "story-anim.js").write_text(story_anim_js())
 
 
 # ---------------------------------------------------------------------------
@@ -4452,6 +4502,17 @@ def main() -> None:
             for nid in node_path
             if nid in node_index
         }
+        animation_svg = story_animation_svg(
+            story=story,
+            node_index=node_index,
+            captions=captions,
+            receipt_image=receipt_img,
+        )
+        anim_dir = output_dir / "assets" / "animations"
+        anim_dir.mkdir(parents=True, exist_ok=True)
+        (anim_dir / f"{story['id']}.svg").write_text(
+            animation_svg, encoding="utf-8"
+        )
 
         story_html = generate_story_html(
             story=story,
@@ -4472,8 +4533,11 @@ def main() -> None:
             matching_flow_svg=matching_flow,
             captions=captions,
             layer_labels=layer_labels,
+            animation_svg=animation_svg,
         )
-        (output_dir / "stories" / f"{story['id']}.html").write_text(story_html)
+        (output_dir / "stories" / f"{story['id']}.html").write_text(
+            story_html, encoding="utf-8"
+        )
 
     print(f"Done! Site generated at {output_dir}/")
     print(f"  {len(flat)} story pages + index.html")

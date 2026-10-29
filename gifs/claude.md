@@ -95,6 +95,30 @@ rewrites every displayed text (story YAML stays developer wording): no story
 numbers, no TUI/CSV/DAG/layer, no keyboard-shortcut hints.
 `test/site/test_plain_words.py` builds the site and fails on any of them.
 
+## Story animations
+
+Every story page shows, top right beside the receipt, a short looping cartoon
+of what the story means for a person (grandma pays for an organic ginger
+beer, the robot cashier prints the receipt, the bank lists the payment in a
+statement file, she photographs the receipt, the program asks its questions).
+Code: `user_stories/dag/animation/` (`style` = selfprivacy.org doodle style,
+`actors`, `scenes`, `storyboard`, `render`, `page`). The site also writes each
+one to `assets/animations/<story>.svg` (self-contained CSS animation; it also
+plays as an `<img>`).
+
+- Scenes come from the story's DAG path layers, in pipeline order; stories
+  without a path get their section's scenes. The story's own part
+  (`segment_nodes`) is marked "this story". At most 9 scenes and 30 s.
+- Numbers are drawn only from the story's golden run (the plain values of
+  `scenarios/harness/display.py`) or its own DAG node labels; stories without
+  a run show none. `test/site/test_story_animations.py` fails on any other
+  amount or date.
+- While the demo video plays, the cartoon shows the scene of the step the
+  video is on. With reduced motion it is a still frame of the story's scene.
+- New scene: a builder in `scenes.py` (480 x 232 stage, keys in seconds of a
+  3.4 s design), registered in `BUILDERS`; map its layers in
+  `storyboard.LAYER_SCENES` and its place in `storyboard.ORDER`.
+
 ## Tools and environment
 
 `gifs/scripts/ensure_tools.sh` installs/checks asciinema 2.4.0, agg, ffmpeg,

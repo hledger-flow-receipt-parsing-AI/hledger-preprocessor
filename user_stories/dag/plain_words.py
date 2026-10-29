@@ -148,16 +148,25 @@ def replace_story_refs(
     """``US-2b.1`` -> the story's title in quotes; ``US-3.x``/``US-2b`` -> the
     step's name.  Unknown numbers become "another story"."""
 
-    def sub(m: re.Match) -> str:
-        step, number, tail = m.group(1), m.group(2), m.group(3) or ""
-        if number and number != "x":
-            title = titles.get(f"US-{step}.{number}")
-            quoted = f"“{title}”" if title else "another story"
-            return quoted + tail
-        name = step_names.get(step)
-        return f"the “{name}” stories" if name else "other stories"
+    return STORY_REF_RE.sub(
+        lambda m: _story_ref(match=m, titles=titles, step_names=step_names),
+        text,
+    )
 
-    return STORY_REF_RE.sub(sub, text)
+
+@typechecked
+def _story_ref(
+    *, match: re.Match, titles: dict[str, str], step_names: dict[str, str]
+) -> str:
+    """Replacement text for one story-number match (see replace_story_refs)."""
+    step, number = match.group(1), match.group(2)
+    tail = match.group(3) or ""
+    if number and number != "x":
+        title = titles.get(f"US-{step}.{number}")
+        quoted = f"\u201c{title}\u201d" if title else "another story"
+        return quoted + tail
+    name = step_names.get(step)
+    return f"the \u201c{name}\u201d stories" if name else "other stories"
 
 
 @typechecked
