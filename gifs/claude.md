@@ -83,8 +83,17 @@ not that nothing ran.
 `gifs/automation/receipt_renderer.py` renders every manifest's receipt to
 `gifs/assets/receipts/<stem>.png` + `<stem>_boxes.json` (boxes keyed by TUI
 question id). The TUI labels that same image, and the site highlights the box
-of the question the TUI has focused. `test/scenarios/test_receipt_assets.py`
-keeps the committed assets equal to the renderer's output.
+of the question the TUI has focused, with a plain caption beside it
+(`user_stories/dag/question_captions.yaml`). `test/scenarios/test_receipt_assets.py`
+keeps the committed assets equal to the renderer's output. A withdrawal slip
+prints the rate as the TUI asks for it: `1 EUR = 0.8511 GBP`.
+
+## Plain words on the site
+
+The site is read by people who never kept accounts. `user_stories/dag/plain_words.py`
+rewrites every displayed text (story YAML stays developer wording): no story
+numbers, no TUI/CSV/DAG/layer, no keyboard-shortcut hints.
+`test/site/test_plain_words.py` builds the site and fails on any of them.
 
 ## Tools and environment
 
@@ -111,5 +120,5 @@ fake content. Plotly demos still use synthetic data — do not build on them.
 # site only: rebuild artifacts + site and serve, no recording
 ./build_userstories.sh --serve
 # guards (run in CI too)
-pytest test/scenarios -q
+pytest test/scenarios test/site -q
 ```

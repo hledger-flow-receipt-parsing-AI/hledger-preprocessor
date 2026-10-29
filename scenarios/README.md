@@ -75,6 +75,7 @@ expect:                                  # asserted against the REAL label JSON
 dag:
   segment_nodes: [...]
   node_bindings: {node_id: {label, desc}} # templates filled from run facts
+                                         # + plain values (harness/display.py)
 
 recording:
   demo_dir: 2b_label_foreign_currency    # gifs/<demo_dir>/{recordings,output}
@@ -87,6 +88,22 @@ recording:
                     bank_csv}             # DAG ids for the typed input segments
   stitch: [config, categories, starting_journal, bank_csv, tui]
 ```
+
+Templates may use the raw facts (`{amount}`, `{change}`, `{account_bank}`)
+and the plain values `harness/display.py` derives from them: `{paid}` (handed
+over minus change, "€5"), `{handed_over}`, `{change_back}`, `{pay_method}`
+("by card"/"with cash"), `{account_words}` ("your wallet"), `{date_words}`,
+`{category_leaf}`, `{withdrawn_money}`, `{debited_money}`, `{rate_words}`,
+`{spent}`, `{paid_total}`. They are computed when the overlay is built, not
+stored in the run record, so rewording never changes a fingerprint.
+`test/scenarios/test_display.py` keeps the overlay current and rejects
+doubled words ("wallet wallet").
+
+The same values fill `user_stories/dag/question_captions.yaml`: one plain
+caption per TUI question id, shown beside the highlighted receipt line while
+the video is on that question. `test/scenarios/test_captions.py` fails when a
+recorded question has no caption, and when a typed exchange rate does not
+follow the TUI's "1 source = X destination" convention.
 
 `harness/answers.py` resolves the semantic answers to TUI inputs keyed by the
 TUI's `question_id`s (tui-image-labeller): vertical choices against the exact

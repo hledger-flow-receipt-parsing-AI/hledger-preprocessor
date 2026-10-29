@@ -1,0 +1,54 @@
+# =============================================================================
+# Plain captions for the receipt questions (tui-image-labeller question ids).
+#
+# The story page shows the caption beside the highlighted receipt line while
+# the demo video is on that question.  Write for someone who has never kept
+# accounts: one short question, then what to look for or type.
+#
+# {placeholders} are filled from the story's real scenario run
+# (scenarios/_runs/*.run.json via scenarios/harness/display.py).
+# test/scenarios/test_captions.py fails when a recorded question has no
+# caption here, or when a caption needs a value that run does not have.
+# =============================================================================
+captions:
+  date: "When did you buy this? Type the date and time printed on the receipt."
+  is_withdrawal: "Did you take cash out of a cash machine? Answer yes or no."
+  category: "What did you spend the money on? For example food, and then coffee."
+  bank_account: "How did you pay? Choose your bank card, or your wallet for cash."
+  currency: "Which money did you pay with? For example euros."
+  amount: "How much did you pay? With cash, type what you handed over, before change."
+  change: "How much change did you get back? Type 0 if none."
+  add_another: "Did you pay part of it another way too, for example part card and part cash?"
+  address_selector: "Is this shop already in your list? Pick it, or choose to type it in."
+  shop_name: "What is the shop called?"
+  shop_street: "Which street is the shop in?"
+  shop_house_nr: "What is the shop's house number?"
+  shop_zipcode: "What is the shop's postcode?"
+  shop_city: "Which town or city is the shop in?"
+  shop_country: "Which country is the shop in?"
+  subtotal: "What did it cost before tax? You may skip this one."
+  total_tax: "How much tax is in the price? Receipts call it VAT or BTW. You may skip this one."
+  done: "Is everything filled in? Then save this receipt."
+  withdrawal_source: "Which bank account did the cash come from?"
+  withdrawal_currency: "Which money does that bank account hold?"
+  withdrawal_amount: "How much did your bank take from your account?"
+  atm_fee: "Did the cash machine charge a fee? Type 0 if not."
+  bank_fee: "Did your bank charge a fee for this? Type 0 if not."
+  exchange_rate: "How many {withdrawn_currency_many} did you get for one {debited_currency_one}?"
+  match_choice: "The program found no bank payment that fits this receipt. Correct your answers, or let it search the statement more widely."
+  # The second part of a split bill, or the money back on a return.
+  bank_account_2: "How did you pay the rest? Choose your bank card, or your wallet for cash."
+  currency_2: "Which money did you pay the rest with?"
+  amount_2: "How much did you pay the second way?"
+  change_2: "How much money did you get back on this part? Type 0 if none."
+  add_another_2: "Did you pay a third way too? Usually not."
+
+# A cash-machine slip: the same questions are about where the cash went.
+withdrawal:
+  bank_account: "Where did the cash go? Choose your wallet."
+  currency: "Which money came out of the cash machine?"
+  change: "How much cash came out of the machine?"
+  add_another: "Did the cash go anywhere else too? Usually not."
+
+# Numbered repeats that have no wording of their own (amount_3, ...).
+repeat: "Payment {n}: {caption}"

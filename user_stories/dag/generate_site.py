@@ -19,20 +19,25 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections import OrderedDict, defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
+from plain_words import plain, replace_story_refs
 from story_components import (
     build_node_index,
     get_filtered_components,
     get_marker_sequence,
 )
+from typeguard import typechecked
 
 SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
+if str(PROJECT_ROOT) not in sys.path:  # scenarios.harness (captions)
+    sys.path.insert(0, str(PROJECT_ROOT))
 DATA_FILE = SCRIPT_DIR / "userstory_dag_data.yaml"
 GIFS_ROOT = PROJECT_ROOT / "gifs"
 RECEIPTS_ROOT = GIFS_ROOT / "assets" / "receipts"
@@ -88,6 +93,90 @@ def load_data() -> Dict[str, Any]:
     """Load userstory_dag_data.yaml."""
     with open(DATA_FILE) as f:
         return yaml.safe_load(f)
+
+
+STORY_TEXT_FIELDS = ("title", "as_a", "i_want", "so_that", "no_dag_reason")
+
+
+@typechecked
+def make_plain_say(*, stories: List[Dict]) -> Any:
+    """Return ``say(text) -> str``: plain words, and story numbers replaced
+    by the stories' titles (see plain_words.py)."""
+    titles = {s["id"]: plain(text=s.get("title", "")) for s in stories}
+    step_names: Dict[str, str] = {}
+    for s in stories:
+        step = s["id"].split("-", 1)[-1].split(".", 1)[0]
+        step_names.setdefault(step, plain(text=s.get("section", "")))
+
+    def say(text: str) -> str:
+        return replace_story_refs(
+            text=plain(text=text), titles=titles, step_names=step_names
+        )
+
+    return say
+
+
+@typechecked
+def plain_site_data(*, data: Dict[str, Any]) -> Dict[str, Any]:
+    """Copy of the story data with every displayed text in plain words.
+
+    Ids, section keys and layer names stay as they are (they are lookup
+    keys); titles, story text, layer/node labels, node descriptions and
+    component labels go through ``plain_words``.  Section names are shown
+    through ``plain`` at render time because they are also lookup keys.
+    """
+    import copy
+
+    out = copy.deepcopy(data)
+    say = make_plain_say(stories=out.get("stories", []))
+    for story in out.get("stories", []):
+        for key in STORY_TEXT_FIELDS:
+            if isinstance(story.get(key), str):
+                story[key] = say(story[key])
+        if story.get("acceptance_criteria"):
+            story["acceptance_criteria"] = [
+                say(str(ac)) for ac in story["acceptance_criteria"]
+            ]
+    for layer in out.get("layers", []):
+        layer["label"] = say(layer["label"])
+        for node in layer.get("nodes", []):
+            node["label"] = say(node["label"])
+            node["desc"] = say(node.get("desc", ""))
+            for comp in node.get("components", None) or []:
+                comp["label"] = say(comp["label"])
+    return out
+
+
+@typechecked
+def plain_node_index(*, node_index: Dict[str, Dict], say: Any) -> None:
+    """Plain words for the derived overlay values merged into the index."""
+    for info in node_index.values():
+        info["label"] = say(info["label"])
+        info["desc"] = say(info.get("desc", ""))
+        info["layer_label"] = say(info.get("layer_label", ""))
+
+
+@typechecked
+def story_captions(
+    *, story_id: str, timestamps: Dict[str, float]
+) -> Dict[str, str]:
+    """Plain caption per TUI question the story's video shows, filled from
+    the story's real scenario run; {} for stories without one."""
+    from scenarios.harness.display import captions_for_run
+    from scenarios.harness.manifest import all_manifests
+
+    asked = [
+        key.split("__", 1)[1]
+        for key in sorted(timestamps, key=timestamps.__getitem__)
+        if key.startswith("tui_") and "__" in key
+    ]
+    if not asked:
+        return {}
+    manifest = next((m for m in all_manifests() if m.id == story_id), None)
+    if manifest is None or not manifest.run_record_path.exists():
+        return {}
+    facts = json.loads(manifest.run_record_path.read_text())["facts"]
+    return captions_for_run(facts=facts, question_ids=asked)
 
 
 def dag_stories(*, stories: List[Dict]) -> List[Dict]:
@@ -1750,6 +1839,54 @@ a:hover { text-decoration: underline; }
   display: block;
 }
 /* Receipt field bounding box overlay */
+.receipt-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.7rem;
+}
+.receipt-figure {
+  position: relative;
+  flex: none;
+}
+.receipt-caption-col {
+  position: relative;
+  width: 14rem;
+  flex: none;
+}
+.receipt-caption-idle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 0.2rem 0 0;
+  line-height: 1.4;
+}
+.receipt-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  background: var(--bg-card);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: top 0.25s ease;
+}
+.receipt-caption::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: var(--arrow-y, 50%);
+  transform: translateY(-50%);
+  border: 9px solid transparent;
+  border-left: 0;
+  border-right-color: var(--accent);
+}
+.receipt-caption.no-line::before {
+  display: none;
+}
 .receipt-overlay {
   position: absolute; top: 0; left: 0;
   width: 100%; height: 100%;
@@ -2126,7 +2263,7 @@ def generate_js() -> str:
     if (nid && TIMESTAMPS[nid] === undefined) {
       n.classList.add('no-marker');
       var t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-      t.textContent = 'Not shown in this demo recording';
+      t.textContent = 'Not shown in this video';
       n.appendChild(t);
     }
   });
@@ -2192,6 +2329,44 @@ def generate_js() -> str:
     debugEl.textContent = lines.join('\\n');
   }
 
+  // Plain caption of the question on screen, beside the highlighted line.
+  var captionCol = document.querySelector('.receipt-caption-col');
+  var captionEl = document.getElementById('receipt-caption');
+  var captionIdle = document.querySelector('.receipt-caption-idle');
+  var captionFor = (typeof CAPTIONS !== 'undefined') ? CAPTIONS : {};
+  function showCaption(field) {
+    if (!captionEl || !captionCol) return;
+    var text = field ? captionFor[field] : null;
+    if (!text) {
+      captionEl.hidden = true;
+      if (captionIdle) captionIdle.hidden = false;
+      return;
+    }
+    if (captionIdle) captionIdle.hidden = true;
+    if (captionEl.textContent !== text) captionEl.textContent = text;
+    captionEl.hidden = false;
+    var boxes = Array.prototype.filter.call(overlayRects, function(r) {
+      return r.getAttribute('data-field') === field;
+    });
+    var col = captionCol.getBoundingClientRect();
+    var h = captionEl.offsetHeight;
+    var onLine = boxes.length > 0;
+    var y = h / 2;
+    if (onLine) {
+      var top = Infinity, bottom = -Infinity;
+      boxes.forEach(function(b) {
+        var r = b.getBoundingClientRect();
+        top = Math.min(top, r.top);
+        bottom = Math.max(bottom, r.bottom);
+      });
+      y = (top + bottom) / 2 - col.top;
+    }
+    var clamped = Math.max(h / 2, Math.min(col.height - h / 2, y));
+    captionEl.style.top = clamped + 'px';
+    captionEl.style.setProperty('--arrow-y', (h / 2 + (y - clamped)) + 'px');
+    captionEl.classList.toggle('no-line', !onLine);
+  }
+
   function highlightReceiptField(nodeId, videoTime) {
     if (receiptPane) {
       var isReceiptNode = nodeId.indexOf('img_') === 0 ||
@@ -2205,6 +2380,16 @@ def generate_js() -> str:
       }
     }
     var activeFields = {};
+    var captionField = null;
+    if (videoTime !== undefined && nodeId.indexOf('tui_') === 0) {
+      var qKeys = fieldsByParent[nodeId] || [];
+      for (var q = 0; q < qKeys.length; q++) {
+        if (fieldTimestamps[qKeys[q]].time <= videoTime) {
+          captionField = fieldTimestamps[qKeys[q]].field;
+        }
+      }
+    }
+    showCaption(captionField);
     if (overlayRects.length > 0 && videoTime !== undefined) {
       var isTuiNode = nodeId.indexOf('tui_') === 0;
       if (isTuiNode) {
@@ -2254,7 +2439,8 @@ def generate_js() -> str:
 
     // Update layer indicator
     if (layerIndicator) {
-      layerIndicator.textContent = targetLayer.replace(/_/g, ' ') || nodeId;
+      layerIndicator.textContent =
+        (typeof LAYER_LABELS !== 'undefined' && LAYER_LABELS[targetLayer]) || '';
     }
 
     // Highlight receipt image and field bounding boxes
@@ -2516,7 +2702,7 @@ def generate_explorer_js() -> str:
 
     statusEl.style.display = '';
     counterEl.textContent = (idx + 1) + ' / ' + STORIES.length;
-    titleEl.textContent = story.id + ' \u2014 ' + story.title;
+    titleEl.textContent = story.title;
     // Update swatch line with story colour + dash pattern
     var swLine = swatchEl.querySelector('line');
     if (swLine) {
@@ -2532,7 +2718,7 @@ def generate_explorer_js() -> str:
     });
     var sidebar = document.querySelector('.sidebar');
     document.querySelectorAll('.sidebar li a').forEach(function(a) {
-      if (a.textContent.indexOf(story.id + ':') === 0) {
+      if (a.getAttribute('data-story') === story.id) {
         a.classList.add('explorer-active');
         // Open parent <details> if collapsed so the link is visible
         var det = a.closest('details');
@@ -2656,9 +2842,9 @@ def generate_explorer_js() -> str:
   // --- Sidebar link click -> highlight that story on DAG ---
   document.querySelectorAll('.sidebar li a').forEach(function(a) {
     a.addEventListener('click', function(e) {
-      var text = a.textContent;
+      var sid = a.getAttribute('data-story');
       for (var i = 0; i < STORIES.length; i++) {
-        if (text.indexOf(STORIES[i].id + ':') === 0) {
+        if (STORIES[i].id === sid) {
           e.preventDefault();
           storyIdx = i;
           highlightStory(i);
@@ -2683,12 +2869,8 @@ def generate_explorer_js() -> str:
     statusEl.style.display = 'none';
   }
 
-  hintsEl.innerHTML =
-    '<kbd>&#x2190;</kbd><kbd>&#x2192;</kbd> cycle stories \u00b7 ' +
-    '<kbd>Enter</kbd> open \u00b7 ' +
-    '<kbd>Esc</kbd> overview \u00b7 ' +
-    '<kbd>+</kbd><kbd>-</kbd> zoom \u00b7 ' +
-    '<kbd>0</kbd> reset \u00b7 scroll to zoom \u00b7 drag to pan';
+  hintsEl.textContent =
+    'Click a story on the left \u00b7 scroll to zoom \u00b7 drag to move';
 })();
 """
 
@@ -3028,7 +3210,7 @@ def _sidebar_html(
     html += (
         '<p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:1rem">'
     )
-    html += "User Story DAG Explorer</p>\n"
+    html += "How it works, story by story</p>\n"
     swv = stories_with_video or set()
     for section, stories in sections.items():
         is_current = current_story_id and any(
@@ -3037,7 +3219,7 @@ def _sidebar_html(
         has_playable = any(s["id"] in swv for s in stories)
         open_attr = " open" if (is_current or has_playable) else ""
         html += f"<details{open_attr}>\n"
-        html += f"<summary>{_esc(section)}</summary>\n<ul>\n"
+        html += f"<summary>{_esc(plain(text=section))}</summary>\n<ul>\n"
         for s in stories:
             active = ' class="active"' if s["id"] == current_story_id else ""
             play_icon = " &#x25b6;" if s["id"] in swv else ""
@@ -3047,9 +3229,10 @@ def _sidebar_html(
             )
             html += (
                 f'<li><a href="{{STORIES_PATH}}/{s["id"]}.html"{active}'
+                f' data-story="{_esc(s["id"])}"'
                 ' style="display:inline-flex;align-items:center">'
                 f"{swatch}"
-                f'{s["id"]}: {_esc(s["title"])}{play_icon}</a></li>\n'
+                f'{_esc(s["title"])}{play_icon}</a></li>\n'
             )
         html += "</ul>\n</details>\n"
     html += "</div>\n"  # close zoom-pane-inner
@@ -3064,7 +3247,7 @@ def generate_index_html(
     stories_json: str = "[]",
     stories_with_video: Optional[set] = None,
 ) -> str:
-    head = _html_head(title="User Story DAG — hledger-preprocessor")
+    head = _html_head(title="How it works — hledger-preprocessor")
     head = head.replace("{CSS_PATH}", "assets/css/style.css")
     sidebar = _sidebar_html(
         sections=sections, stories_with_video=stories_with_video
@@ -3073,14 +3256,12 @@ def generate_index_html(
     sidebar = sidebar.replace("{STORIES_PATH}", "stories")
 
     main = '<div class="main">\n'
-    main += "<h1>User Story DAG</h1>\n"
+    main += "<h1>How hledger-preprocessor works</h1>\n"
     main += '<p style="margin-bottom:0.8rem;color:var(--text-muted)">'
-    main += "Interactive explorer &mdash; use "
-    main += '<kbd style="padding:0.1rem 0.35rem;background:var(--bg-card);'
     main += (
-        'border:1px solid var(--border);border-radius:3px;font-size:0.8rem">'
+        "Each coloured line in the picture is one story. Pick a story on the"
+        " left to see it step by step, with a video."
     )
-    main += "&#x2192;</kbd> to start cycling through stories."
     main += "</p>\n"
 
     if overview_svg:
@@ -3312,7 +3493,16 @@ def generate_matching_flow_svg(
         bx = retry_x_start + idx * retry_spacing
         by = retry_y
         is_hl = out["id"] in hl
-        _box(bx, by, box_w, box_h, out["id"], out["short"], is_hl, "retry")
+        _box(
+            bx,
+            by,
+            box_w,
+            box_h,
+            out["id"],
+            plain(text=out["short"]),
+            is_hl,
+            "retry",
+        )
 
         # Arrow from diamond down to box
         _arrow(cx, cy + dh, bx + box_w // 2, by, is_hl, curved=True)
@@ -3340,7 +3530,7 @@ def generate_matching_flow_svg(
             box_w - 10,
             box_h,
             out["id"],
-            out["short"],
+            plain(text=out["short"]),
             is_hl,
             "terminal",
         )
@@ -3604,9 +3794,11 @@ def generate_story_html(
     full_svg_content: Optional[str] = None,
     matching_flow_svg: Optional[str] = None,
     journal_section_html: Optional[str] = None,
+    captions: Optional[Dict[str, str]] = None,
+    layer_labels: Optional[Dict[str, str]] = None,
 ) -> str:
     sid = story["id"]
-    head = _html_head(title=f"{sid}: {story['title']} — hledger-preprocessor")
+    head = _html_head(title=f"{story['title']} — hledger-preprocessor")
     head = head.replace("{CSS_PATH}", "../assets/css/style.css")
     sidebar = _sidebar_html(
         sections=sections,
@@ -3620,36 +3812,14 @@ def generate_story_html(
     status = story.get("status")
     badge = ""
     if status == "NOT YET IMPLEMENTED":
-        badge = '<span class="badge badge-not-impl">not implemented</span>'
+        badge = '<span class="badge badge-not-impl">planned</span>'
     elif status == "WONTFIX":
-        badge = '<span class="badge badge-wontfix">wontfix</span>'
+        badge = '<span class="badge badge-wontfix">will not be built</span>'
     elif status is None or status == "IMPL":
-        badge = '<span class="badge badge-impl">implemented</span>'
+        badge = '<span class="badge badge-impl">works today</span>'
 
     main = '<div class="main zoom-pane" data-zoom-id="content">\n'
     main += '<div class="zoom-pane-inner">\n'
-
-    # -- Navigation hints bar (Issue v6-A) --
-    main += '<div class="nav-hints">\n'
-    main += (
-        "<span><kbd>Alt</kbd>+<kbd>&#x2190;</kbd><kbd>&#x2192;</kbd> cycle"
-        " focus</span>\n"
-    )
-    main += (
-        "<span><kbd>&#x2191;</kbd><kbd>&#x2193;</kbd> /"
-        " <kbd>j</kbd><kbd>k</kbd> prev/next DAG node</span>\n"
-    )
-    main += (
-        "<span><kbd>Ctrl</kbd>+<kbd>+</kbd><kbd>−</kbd> zoom focused"
-        " pane</span>\n"
-    )
-    main += (
-        "<span><kbd>,</kbd><kbd>.</kbd> resize pane only &middot; <kbd>/</kbd>"
-        " reset</span>\n"
-    )
-    main += "<span><kbd>Ctrl</kbd>+<kbd>0</kbd> reset zoom</span>\n"
-    main += "<span><kbd>Space</kbd> play/pause</span>\n"
-    main += "</div>\n"
 
     # -- Compact story header with receipt image floated left --
     main += f'<div class="story-header" style="border-left-color:{colour}">\n'
@@ -3681,17 +3851,32 @@ def generate_story_html(
                 + "\n".join(rects)
                 + "\n</svg>\n"
             )
+        # Plain caption of the TUI question on screen, beside its line.
+        caption_col = ""
+        if captions:
+            caption_col = (
+                '<div class="receipt-caption-col" aria-live="polite">\n'
+                '<div class="receipt-caption" id="receipt-caption"'
+                " hidden></div>\n"
+                '<p class="receipt-caption-idle">Play the video: each'
+                " question is explained here, next to the line on the"
+                " receipt it is about.</p>\n"
+                "</div>\n"
+            )
         main += (
             '<div class="receipt-pane zoom-pane" data-zoom-id="receipt">\n'
-            '<div class="zoom-pane-inner">\n'
+            '<div class="zoom-pane-inner receipt-row">\n'
+            '<div class="receipt-figure">\n'
             '<img class="receipt-image-inline" '
             f'src="../assets/receipts/{_esc(receipt_image)}" '
             f'alt="Receipt: {_esc(story["title"])}">\n'
             f"{receipt_overlay}"
+            "</div>\n"
+            f"{caption_col}"
             "</div></div>\n"
         )
 
-    main += f'<span class="story-id">{_esc(sid)}{badge}</span> '
+    main += f'<span class="story-status">{badge}</span> '
     main += f'<span class="story-title-inline">{_esc(story["title"])}</span>\n'
 
     # BDD narrative — compact single-block, text wraps to the right of receipt
@@ -3712,7 +3897,7 @@ def generate_story_html(
     ac_list = story.get("acceptance_criteria", [])
     if ac_list and not story.get("paths"):
         main += '<div class="acceptance-criteria">\n'
-        main += "<h3>Acceptance Criteria</h3>\n<ul>\n"
+        main += "<h3>What it should do</h3>\n<ul>\n"
         for ac in ac_list:
             main += f"<li>{_esc(ac)}</li>\n"
         main += "</ul>\n</div>\n"
@@ -3722,7 +3907,7 @@ def generate_story_html(
     if no_dag:
         main += (
             '<div class="no-dag-note">'
-            f"<em>No DAG diagram: {_esc(no_dag)}</em>"
+            f"<em>No diagram for this story: {_esc(no_dag)}</em>"
             "</div>\n"
         )
 
@@ -3750,8 +3935,7 @@ def generate_story_html(
                 "</video>\n"
             )
         main += '<div class="video-hint">'
-        main += "&#x2191;&#x2193; arrows or j/k to jump between DAG nodes "
-        main += "&middot; click a node to seek &middot; space to play/pause"
+        main += "Click a step in the diagram to jump the video there."
         main += "</div>\n"
     else:
         main += (
@@ -3772,22 +3956,22 @@ def generate_story_html(
         seg_active = "" if default_full else " active"
         full_active = " active" if default_full else ""
         main += '<div class="dag-header">\n'
-        main += "<h2>DAG Diagram</h2>\n"
+        main += "<h2>The steps</h2>\n"
         main += '<div class="dag-view-toggle">\n'
         main += (
             f'<button id="btn-segment-view" class="toggle-btn{seg_active}"'
-            ' title="Show only this story\'s segment">'
-            "Segment</button>\n"
+            ' title="Show only the steps this story is about">'
+            "This story</button>\n"
         )
         main += (
             f'<button id="btn-full-view" class="toggle-btn{full_active}"'
-            ' title="Show full end-to-end path">'
-            "Full path</button>\n"
+            ' title="Show every step, from start to finish">'
+            "Start to finish</button>\n"
         )
         main += "</div>\n"
         main += "</div>\n"
     else:
-        main += "<h2>DAG Diagram</h2>\n"
+        main += "<h2>The steps</h2>\n"
 
     seg_display = ' style="display:none"' if default_full else ""
     full_display = "" if default_full else ' style="display:none"'
@@ -3801,7 +3985,7 @@ def generate_story_html(
             f'<div id="dag-segment-view"{seg_display}>\n'
             '<img class="dag-fallback-img" '
             f'src="../assets/images/isolated/{safe}.png" '
-            f'alt="DAG for {_esc(sid)}">\n'
+            'alt="Diagram of the steps">\n'
             "</div>\n"
         )
     if full_svg_content:
@@ -3818,8 +4002,7 @@ def generate_story_html(
         main += '<div class="layer-indicator">\n'
         main += '<span class="layer-dot"></span>\n'
         main += (
-            'Current layer: <span class="layer-name"'
-            ' id="layer-indicator-name">—</span>\n'
+            'Now: <span class="layer-name" id="layer-indicator-name">—</span>\n'
         )
         main += "</div>\n"
     main += "</div>\n"  # close below-row
@@ -3828,15 +4011,12 @@ def generate_story_html(
     # Issue 3: Matching outcome flow diagram (Step 3 stories)
     if matching_flow_svg:
         main += '<div class="matching-flow-section">\n'
-        main += "<h2>Matching Flow</h2>\n"
+        main += "<h2>How the bank payment is found</h2>\n"
         main += '<p class="matching-flow-desc">'
         main += (
-            "The matching algorithm tries to find a CSV transaction for each "
+            "For each receipt, the program looks for the bank payment that "
+            "belongs to it. Some outcomes try again; the others end the search."
         )
-        main += (
-            "receipt. Retry outcomes loop back for another attempt; terminal "
-        )
-        main += "outcomes end the flow."
         main += "</p>\n"
         main += matching_flow_svg + "\n"
         main += "</div>\n"
@@ -3846,11 +4026,17 @@ def generate_story_html(
     # Prev / Next
     main += '<div class="nav-links">\n'
     if prev_story:
-        main += f'<a href="{prev_story["id"]}.html">← {prev_story["id"]}</a>\n'
+        main += (
+            f'<a href="{prev_story["id"]}.html">← '
+            f'{_esc(prev_story["title"])}</a>\n'
+        )
     else:
         main += "<span></span>\n"
     if next_story:
-        main += f'<a href="{next_story["id"]}.html">{next_story["id"]} →</a>\n'
+        main += (
+            f'<a href="{next_story["id"]}.html">'
+            f'{_esc(next_story["title"])} →</a>\n'
+        )
     else:
         main += "<span></span>\n"
     main += "</div>\n"
@@ -3859,8 +4045,12 @@ def generate_story_html(
 
     # Timestamp manifest + JS
     ts_json = json.dumps(timestamps)
+    captions_json = json.dumps(captions or {}, ensure_ascii=False)
+    layers_json = json.dumps(layer_labels or {}, ensure_ascii=False)
     js_block = (
-        f"<script>\nconst TIMESTAMPS = {ts_json};\n</script>\n"
+        f"<script>\nconst TIMESTAMPS = {ts_json};\n"
+        f"const CAPTIONS = {captions_json};\n"
+        f"const LAYER_LABELS = {layers_json};\n</script>\n"
         f'<script src="../assets/js/dag-sync.js"></script>\n'
         f'<script src="../assets/js/zoom-pane.js"></script>\n'
         "<script>\n"
@@ -3997,10 +4187,14 @@ def main() -> None:
         print(f"Media hosted externally at: {MEDIA_BASE_URL}")
 
     print(f"Loading data from {DATA_FILE}...")
-    data = load_data()
+    data = plain_site_data(data=load_data())
     all_stories = data.get("stories", [])
     stories = dag_stories(stories=all_stories)
     node_index = build_node_index(data=data)
+    plain_node_index(
+        node_index=node_index,
+        say=make_plain_say(stories=load_data().get("stories", [])),
+    )
     sections = group_stories_by_section(stories=stories)
 
     print(
@@ -4248,6 +4442,17 @@ def main() -> None:
         # The journal section generation is skipped; the data will be
         # included at another time via the GIF demo.
 
+        captions = (
+            story_captions(story_id=story["id"], timestamps=timestamps)
+            if receipt_img
+            else {}
+        )
+        layer_labels = {
+            node_index[nid]["layer"]: node_index[nid]["layer_label"]
+            for nid in node_path
+            if nid in node_index
+        }
+
         story_html = generate_story_html(
             story=story,
             sections=sections,
@@ -4265,6 +4470,8 @@ def main() -> None:
             receipt_image=receipt_img,
             full_svg_content=full_path_svg,
             matching_flow_svg=matching_flow,
+            captions=captions,
+            layer_labels=layer_labels,
         )
         (output_dir / "stories" / f"{story['id']}.html").write_text(story_html)
 
