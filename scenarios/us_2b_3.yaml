@@ -71,6 +71,9 @@ expect:
 dag:
   segment_nodes: [img_atm_gbp, nolbl_atm_100gbp, tui_atm_100gbp, lbl_atm_100gbp]
   node_bindings:
+    # The bank statement line, from this scenario's own bank CSV fixture.
+    csv_atm_gbp_11750:
+      label: "Triodos {csv1_amount} EUR\n{csv1_date} {csv1_payee}"
     img_atm_gbp:
       label: "{image_stem}.jpg"
       desc: "Photo of a cash machine slip: {withdrawn_money} taken out"

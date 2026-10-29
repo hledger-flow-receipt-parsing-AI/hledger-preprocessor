@@ -95,3 +95,32 @@ def test_no_doubled_words_or_unfilled_templates() -> None:
             doubled = re.search(r"\b(\w+) \1\b", flat, flags=re.IGNORECASE)
             assert not doubled, f"{node_id}.{key} repeats {doubled.group(0)!r}"
             assert "{" not in text and "}" not in text, (node_id, key, text)
+
+
+def test_bank_rows_on_a_scenario_path_come_from_its_fixture() -> None:
+    """A scenario story's bank statement nodes are bound to the scenario's
+    own bank CSV rows, so their date and amount cannot go stale (US-2b.3
+    once showed 2025-01-15 for a withdrawal on 2025-03-20)."""
+    sys.path.insert(0, str(REPO_ROOT / "user_stories" / "dag"))
+    from story_components import get_story_by_id, load_dag_data
+
+    from scenarios.harness.derive_dag import fixture_values
+
+    data = load_dag_data()
+    nodes = derive(list(MANIFESTS.values()))["nodes"]
+    for scenario_id, manifest in MANIFESTS.items():
+        story = get_story_by_id(data=data, story_id=scenario_id) or {}
+        path = {n for p in story.get("paths") or [] for n in p}
+        bound = manifest.dag.get("node_bindings", {})
+        rows = fixture_values(manifest=manifest)
+        for node_id in sorted(n for n in path if n.startswith("csv_")):
+            assert node_id in bound, (
+                f"{scenario_id}: bank row {node_id} is not bound to the "
+                "scenario's bank CSV fixture (dag.node_bindings)"
+            )
+            label = nodes[node_id]["label"]
+            assert any(rows[k] in label for k in rows if k.endswith("_date")), (
+                scenario_id,
+                node_id,
+                label,
+            )

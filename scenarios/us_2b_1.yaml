@@ -97,6 +97,9 @@ dag:
   segment_nodes:
     [img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur]
   node_bindings:
+    # The bank statement line, from this scenario's own bank CSV fixture.
+    csv_ekoplaza_4217_jan15:
+      label: "Triodos {csv1_amount} EUR\n{csv1_date} {csv1_payee}"
     img_ekoplaza_card:
       label: "{image_stem}.jpg"
       desc: "Photo of the {shop_name} receipt, paid {pay_method}"

@@ -63,6 +63,9 @@ expect:
 dag:
   segment_nodes: [img_split_dinner, nolbl_dinner_split, tui_dinner_split, lbl_dinner_split]
   node_bindings:
+    # The bank statement line, from this scenario's own bank CSV fixture.
+    csv_split_dinner_30:
+      label: "Triodos {csv1_amount} EUR\n{csv1_date} {csv1_payee}"
     img_split_dinner:
       label: "{image_stem}.jpg"
       desc: "Photo of a {category_leaf} receipt, paid partly {pay_method} and partly {pay_method_2}"

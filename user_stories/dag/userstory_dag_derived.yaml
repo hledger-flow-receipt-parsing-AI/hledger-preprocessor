@@ -5,11 +5,32 @@
 # =============================================================
 generated_from:
   US-2b.1: us_2b_1.run.json
+  US-2b.10: us_2b_10.run.json
   US-2b.2: us_2b_2.run.json
   US-2b.3: us_2b_3.run.json
   US-2b.4: us_2b_4.run.json
   US-2b.5: us_2b_5.run.json
 nodes:
+  csv_atm_gbp_11750:
+    label: 'Triodos -117.50 EUR
+
+      2025-03-20 ATM London'
+  csv_ekoplaza_4217_jan15:
+    label: 'Triodos -42.17 EUR
+
+      2025-01-15 Ekoplaza'
+  csv_ekoplaza_4217_jan18:
+    label: 'Triodos -42.17 EUR
+
+      2025-01-18 Ekoplaza'
+  csv_return_5000:
+    label: 'Triodos -50.00 EUR
+
+      2025-03-01 H&M'
+  csv_split_dinner_30:
+    label: 'Triodos -30.00 EUR
+
+      2025-04-05 Restaurant De Kas'
   img_atm_gbp:
     desc: 'Photo of a cash machine slip: £100 taken out'
     label: atm_london.jpg

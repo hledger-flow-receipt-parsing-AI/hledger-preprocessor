@@ -71,7 +71,10 @@ dag:
   segment_nodes: [match_default, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_tui_widen_date]
   # The receipt nodes are shared with US-2b.1, which binds them; this story
   # adds no bindings of its own.
-  node_bindings: {}
+  node_bindings:
+    # The bank statement line, from this scenario's own bank CSV fixture.
+    csv_ekoplaza_4217_jan18:
+      label: "Triodos {csv2_amount} EUR\n{csv2_date} {csv2_payee}"
 
 recording:
   demo_dir: 2b_label_receipt_mismatch

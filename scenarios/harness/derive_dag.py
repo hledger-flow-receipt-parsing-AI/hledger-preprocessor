@@ -19,16 +19,39 @@ CLI::
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import re
 import sys
 from typing import Any
 
 import yaml
+from typeguard import typechecked
 
 from .display import display_facts, fill
 from .manifest import REPO_ROOT, Manifest, all_manifests, load_manifest
 
 DERIVED_FILE = REPO_ROOT / "user_stories" / "dag" / "userstory_dag_derived.yaml"
+
+
+@typechecked
+def fixture_values(*, manifest: Manifest) -> dict[str, str]:
+    """Template values from the scenario's bank statement rows, the real
+    input of the run: ``csv1_date`` (ISO), ``csv1_amount``, ``csv1_payee``,
+    ``csv2_...`` for the second row, and so on."""
+    bank_csv = manifest.fixtures.get("bank_csv") or {}
+    header = str(bank_csv.get("header", "")).split(",")
+    out: dict[str, str] = {}
+    for i, row in enumerate(bank_csv.get("rows") or [], start=1):
+        cells = dict(zip(header, next(csv.reader([str(row)]))))
+        day = cells.get("date", "")
+        m = re.fullmatch(r"(\d{2})-(\d{2})-(\d{4})", day)  # dmy, as configured
+        out[f"csv{i}_date"] = (
+            f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else day
+        )
+        out[f"csv{i}_amount"] = cells.get("amount", "")
+        out[f"csv{i}_payee"] = cells.get("payee", "")
+    return out
 
 
 def derive_nodes_for(manifest: Manifest) -> dict[str, dict[str, str]]:
@@ -44,7 +67,11 @@ def derive_nodes_for(manifest: Manifest) -> dict[str, dict[str, str]]:
     facts = record["facts"]
     # Raw facts plus their plain forms (price paid = handed over - change,
     # "€5", "your wallet"); see display.py.
-    values = {**facts, **display_facts(facts=facts)}
+    values = {
+        **facts,
+        **fixture_values(manifest=manifest),
+        **display_facts(facts=facts),
+    }
     bindings = manifest.dag.get("node_bindings", {})
     nodes: dict[str, dict[str, str]] = {}
     for node_id, binding in bindings.items():
