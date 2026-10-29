@@ -1,128 +1,116 @@
-# Handover — GIF/DAG-sync architecture ("one real run = source of truth")
+# Handover — demo videos in sync with one real run
 
-Context for a fresh chat picking up this work. Date: 2026-07-10.
+Context for a fresh chat picking up this work. Date: 2026-10-28.
+Branch: `visualisation-fix` in **hledger-preprocessor** and in
+**tui-image-labeller** (both local, not pushed, not merged).
 
-## TL;DR / current status
+## TL;DR
 
-Goal (delivered): make **one real scripted run** of each user-story scenario the
-single source of truth, so the **pytest assertions**, the **DAG nodes** on the
-site, and the **demo GIF** are all *derived from that same run* against the same
-real fixtures — no drift.
-
-- Pilot **US-2b.1** (card receipt) + templated **US-2b.2** (cash receipt).
-- **PR #30 is merged to `main`.** CI is **green**. The **live site shows the
-  demo video** (was stuck on "Demo video coming soon").
-- Live site: <https://hledger-flow-receipt-parsing-ai.github.io/hledger-preprocessor/>
-
-This spans **three repos** (all on `main`, all pushed):
-- `hledger-preprocessor` — the `scenarios/` harness, tests, DAG overlay, site fix.
-- `hledger-receipt-processing` — headless guard in `make_receipt_labels.py`.
-- `tui-image-labeller` — packaging fix (`__init__.py` for `prefill_receipt` and
-  `question_app/addresses`).
-
-Full design doc: **`scenarios/README.md`**. Deeper running notes live in the
-auto-memory file `preprocessor-gif-dag-sync-architecture`.
-
-## The architecture
+The per-story audit (`../claude_mds/visualisation_audit_2026-10-28.md`) found
+that the demo videos, their highlight timing, the DAG node text and the tests
+had drifted apart: stale or broken recordings, heuristic marker sidecars,
+drivers that stalled on hard-coded screen text, TUI input bugs (dropped spaces,
+un-replaceable defaults, silently skipped exchange rate), hand-made receipt
+images, and a site generator that invented timestamps and fell back to the
+wrong video. This branch makes every one of those a *derived* artefact of a
+single real run per scenario and adds guards that fail when they drift.
 
 ```
-scenarios/<id>.yaml            manifest: fixtures + semantic TUI answers (authored ONCE)
+scenarios/<id>.yaml ── fixtures + semantic answers + expectations + DAG bindings + recording plan
         │
-scenarios/harness/run_scenario.py   materialise real fixtures → drive the REAL
-        │                            `hledger_preprocessor --tui-label-receipts`
-        │                            TUI over pexpect (headless) → produce label JSON
-        ▼
-scenarios/_runs/<slug>.run.json     golden run record (deterministic; paths → <ROOT>)
-   ┌────┴───────────────┬───────────────────────┐
-   ▼                    ▼                        ▼
- pytest            derive_dag.py            gifs/.../generate.sh
- (asserts run ==   → userstory_dag_          records the SAME run
-  expect + golden) derived.yaml (overlay    (receipt_editor derives its
-                   merged by build_node_     answers from the manifest)
-                   index over base YAML)
+        ├─ harness/materialize.py   real finance root (+ receipt image rendered from the manifest)
+        ├─ receipt_editor.py        drives the REAL TUI; answers whatever question the TUI focuses
+        ├─ scenarios/_runs/<slug>.run.json   golden: facts + label + fingerprint
+        ├─ derive_dag.py            → user_stories/dag/userstory_dag_derived.yaml
+        └─ gifs/scripts/record_scenario.sh   asciinema → agg → markers.py sidecar (focus markers,
+                                              run fingerprint) → typed input segments → stitched video
 ```
 
-Key modules:
-- `scenarios/harness/manifest.py` — load `<id>.yaml`.
-- `materialize.py` — build a finance root from the manifest (replaced the
-  hardcoded fixtures in `conftest.py` / `setup_test_environment.py`).
-- `resolve.py` — map semantic answers (`account:{bank,account_type}`,
-  `currency`) → concrete TUI indices.
-- `run_scenario.py` — orchestrate; `run()` retries the flaky TUI run
-  (`SCENARIO_RUN_ATTEMPTS`, default 3); `--update` writes golden, `--check` diffs.
-- `derive_dag.py` — golden facts → `user_stories/dag/userstory_dag_derived.yaml`.
-- `user_stories/dag/story_components.py::build_node_index` — overlays the derived
-  file over the hand-authored base YAML (base is never rewritten; anchors kept).
+## What changed (both repos)
 
-## What runs where (IMPORTANT)
+**tui-image-labeller**
 
-- **Locally** (the golden generator): `scenarios/regenerate.sh [<id>]` runs the
-  REAL TUI and writes the goldens + DAG overlay. Also `pytest -m slow`.
-- **In CI**: the 3 real-TUI tests are **skipped** (they drive urwid over a
-  pexpect PTY and fail *deterministically* on shared runners — env-specific, not
-  the transient flakiness the retry handles; they pass locally). CI instead
-  enforces no-drift **deterministically**:
-  - `test/scenarios/test_dag_sync.py`: committed overlay **==** `derive()` of the
-    committed goldens; every manifest has a golden.
-  - `test_card_receipt_constant_matches_manifest`: demo values locked to manifest.
-  - Override to run the real tests in CI: `SCENARIO_FORCE_REAL_RUN=1`.
+- Every question has a stable `question_id` (date, is_withdrawal, category,
+  withdrawal_source, …, shop_name, …, subtotal, total_tax, done; `_2` suffix
+  for the second account block).
+- `TUI_LABELLER_FOCUS_MARKERS=1` makes the app write an invisible OSC string
+  `ESC ] 9999 ; hp-focus=<question_id> BEL` after each redraw whose focused
+  question changed. agg swallows it; the cast keeps it.
+- Input fixes the recordings exposed: shop name/city/country accept spaces;
+  a prefilled default (exchange rate `1`) is replaced by the first keystroke,
+  also after a questionnaire rebuild; finishing a receipt with an unanswered
+  required question is refused with a visible error instead of silently
+  skipping the question; log path is portable (`TUI_LABELLER_LOG`).
 
-So: **change code → run `scenarios/regenerate.sh` → commit goldens+overlay**.
-If you forget, `test_dag_sync` fails; the real-run vs golden check is local.
+**hledger-preprocessor**
 
-## Local env setup to run the harness
+- `scenarios/harness/answers.py`: `{question_id: Answer}` derived from the
+  manifest (option indices computed from the config, currency enum order).
+- `gifs/automation/receipt_editor.py`: marker-driven driver (no pattern waits,
+  no fixed sleeps); fallback sequential filler only for an uninstrumented TUI.
+- `gifs/automation/markers.py`: the one cast→sidecar converter; agg's exact
+  time rule; asserts GIF length; writes `source: focus` and `run_fingerprint`.
+- `gifs/automation/typed_segments.py` + `stitch_full_path.py`: typed *input*
+  segments from the materialised files, stitched per `recording.stitch`.
+- `gifs/automation/receipt_renderer.py`: receipt PNG + boxes (by question id)
+  from the manifest; the TUI labels that same image.
+- `gifs/automation/gif_to_mp4.py`: constant-frame-rate MP4s verified to be
+  as long as their GIF (the old VFR conversion lost the 3 s closing hold when
+  stitched, shifting every later marker); used by `common.sh` and
+  `typed_segments.py`.
+- Portable staleness traces: `gifs/.coveragerc` names packages instead of one
+  machine's paths and `extract_coverage.py` derives the repo root from its
+  location (both silently produced empty `_coverage.json` elsewhere).
+- `gifs/scripts/record_scenario.sh` (+ six one-line `generate.sh` wrappers),
+  `gifs/scripts/ensure_tools.sh`, `gifs/scripts/publish_media.sh`.
+- `user_stories/dag/generate_site.py`: no synthetic timestamps, no section
+  fallback video, honest "No demo recorded" placeholder, unmarked nodes shown
+  as such; `userstory_dag_data.yaml` demo paths list only shown nodes.
+- Guards: `test/scenarios/test_media_sync.py` (sidecar fingerprint == golden,
+  every demo-path node has a marker, every focused field has a receipt box),
+  `test_dag_sync.py`, `test_receipt_assets.py`, `test_answers.py`,
+  `test_materialize.py`; `test/gif/test_highlight_alignment.py` checks marker
+  times against the cast.
+- Docs: `scenarios/README.md`, `gifs/claude.md`.
+
+## Daily loop
 
 ```bash
-conda activate hledger_preprocessor            # Python 3.12
-pip install -e ../tui-image-labeller --no-deps # tui_labeller not otherwise installed
-pip install pexpect
-# hledger + hledger-flow must be on PATH (they are in ~/.local/bin)
-export MPLBACKEND=Agg HLEDGER_PREPROCESSOR_HEADLESS=1
-python -m scenarios.harness.run_scenario US-2b.1 --check
+gifs/scripts/ensure_tools.sh            # once per machine
+scenarios/regenerate.sh [US-2b.3]       # real run → golden + DAG overlay
+gifs/scripts/record_scenario.sh US-2b.3 # video + sidecars for that story
+./build_userstories.sh --serve          # site
+pytest test/scenarios -q                # guards
 ```
 
-GIF tooling (asciinema/agg/ffmpeg/gifsicle) is NOT installed locally — GIFs are
-recorded elsewhere/by the user and hosted on the `site-media` GitHub Release.
+Commit goldens, overlay, sidecars and receipt assets. Videos stay gitignored;
+`gifs/scripts/publish_media.sh --dry-run` shows what the `site-media` release
+would receive (needs `gh` auth; ask before uploading).
 
-## The live-site video fix (why "coming soon" happened)
+## Gotchas
 
-Demo `*.mp4/*.gif` are gitignored build artefacts, absent from the deploy
-checkout. `generate_site.py` only emitted a video if it found the file locally,
-so it printed "coming soon" — even though the `site-media` Release hosts them and
-the deploy passes `--media-base-url`. Fix (in `get_video_for_story`): when
-`MEDIA_BASE_URL` is set and local discovery fails, emit
-`{base}/{gif_video}.mp4`. The deploy runs on push to `main`; GitHub Pages has
-propagation lag, so verify the LIVE HTML (cache-busted), not just CI.
+- Recording fidelity: pexpect logs the child's output only when it reads it.
+  The driver therefore pumps the pty during every pause
+  (`TuiNavigator.pause`) and records only the child's output
+  (`logfile_read`); `markers.py` checks `hp-drv` (driver types X) against
+  `hp-focus` (TUI focuses X) and parses markers across cast event boundaries
+  (the first focus marker is routinely split by the pty).
 
-## Gotchas learned (save yourself time)
+- `common.sh` resets `PROJECT_ROOT` when sourced; `record_scenario.sh`
+  restores it. Any new script sourcing `common.sh` must do the same.
 
-- **wheel vs editable**: bugs like missing `__init__.py` or data files only
-  surface under the git+https **wheel** installs CI uses; editable local installs
-  mask them. To reproduce CI locally: force-reinstall the 6 git-siblings +
-  tui-image-labeller **non-editable** into the env (keep `hledger-preprocessor`
-  editable, as CI does), then run the child directly to see the traceback.
-- **Diagnosing CI without `gh`/token**: unauthenticated public API works for
-  `/actions/runs?head_sha=…`, `/runs/<id>/jobs` (step names+durations),
-  `/commits/<sha>/check-runs`. Job **logs need admin (403)** — reproduce locally.
-- **Merge timing**: push fixes BEFORE merging the PR, or they miss `main`
-  (this happened — the video fix had to be pushed to `main` directly afterward;
-  `main` has no branch protection, so direct push works).
-- **GitHub does not notify when CI finishes** — poll it.
+- Never record two scenarios in parallel (timing) and never commit while one
+  runs (pre-commit stashes the tree). One recording ≈ 1.5–2 min.
 
-## Pending / possible next steps
+- `pyproject.toml` `testpaths` excludes `test/gif`; put always-on guards in
+  `test/scenarios`. Real-TUI tests are `slow` and skip without the recorder.
 
-- **Auto-generate GIFs in CI (the real loop-closer, optional):** revive the
-  dropped `gifs` job robustly — `apt install ffmpeg gifsicle` + asciinema + `agg`,
-  run OpenCV/urwid steps under **`xvfb`**, reuse the harness retry, fix the one
-  demo that hung (`cfg_merge` yaml-typing held ~8000 frames in RAM), upload to the
-  `site-media` release from CI. Makes "code change → CI regenerates GIF → site
-  updates" fully automatic. ~10–20 min added CI.
-- **More scenarios**: US-2b.3/2b.4/2b.5 etc. are templatable (manifest + golden
-  + overlay; the parametrised test auto-covers them). See `scenarios/README.md`.
-- **Only the receipt-labelling TUI** is harness-driven so far; matching (Step 3)
-  / plotting (Step 5) would need analogous `run_*` drivers.
-- **Known minor issues**: the urwid shop-name field drops spaces
-  ("Koffie Leute" → "KoffieLeute", recorded in US-2b.2's `expect`);
-  `build_userstories.sh --no-svg` shows stale PlantUML PNGs (the inline SVG /
-  deploy path is overlay-aware); two `ai_based/` dirs in `hledger-preprocessor`
-  lack `__init__.py` (harmless — it is editable-installed in CI).
+- pre-commit: run the fixers twice before committing, `SKIP=pylint` (pylint
+  not installed), and the pygrep hook rejects comments starting with "type".
+
+## Pending
+
+- Real journal segments (run the pipeline on the recorded run instead of
+  omitting the segment); matching demos (US-3.x) consuming the TUI labels.
+- Upload the new videos with `publish_media.sh` and verify the live site.
+- Optional: CI job that records under xvfb and uploads to the release.

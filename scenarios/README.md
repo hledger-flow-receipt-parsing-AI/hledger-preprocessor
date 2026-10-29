@@ -1,136 +1,165 @@
-# Scenarios — one real run as the single source of truth
+# Scenarios — one real run is the single source of truth
 
-Each user-story scenario used to be **four separately-authored things that
-drifted**:
+Each user-story demo used to be several separately authored things that drifted
+apart: DAG node text in `userstory_dag_data.yaml`, demo answers in
+`gifs/automation/*_demo.py`, fixtures in tests, hand-made receipt images, and
+recordings whose highlight timing was reconstructed by per-demo heuristics.
 
-| #   | thing                                    | where it lived                                                                       |
-| --- | ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| 1   | DAG node labels/descs                    | `user_stories/dag/userstory_dag_data.yaml` (hand-typed)                              |
-| 2   | GIF demo answers                         | `gifs/automation/receipt_editor.py::CARD_RECEIPT`                                    |
-| 3   | test assertions                          | `test/fixtures/receipts/*.json` (loaded, not produced)                               |
-| 4   | fixtures (config/CSV/categories/journal) | duplicated in `test/conftest.py` **and** `gifs/automation/setup_test_environment.py` |
-
-The same facts (date `2025-01-15`, `€42.17`, Triodos checking,
-`groceries:ekoplaza`, tax `€7.35`, Ekoplaza shop) were typed in all four — and
-the GIF was only ~1/6 real (config/CSV/journal segments were fake PIL-typed
-YAML; only the TUI step was a real recording).
-
-This package makes **one real scripted run** of the scenario the single source
-of truth. Everything else is derived from it.
+Now **one manifest per scenario** (`scenarios/<id>.yaml`) declares the inputs
+and the scripted answers once, and **one real run** of the actual
+`hledger_preprocessor --tui-label-receipts` TUI produces everything else:
 
 ```
-                         scenarios/<id>.yaml   (the manifest — declared ONCE)
-                                   │
-                                   ▼
-                    scenarios/harness/run_scenario.py
-              materialise real fixtures ─► drive the REAL
-              hledger_preprocessor --tui-label-receipts (pexpect, headless)
-                                   │
-                                   ▼
-                    scenarios/_runs/<id>.run.json   (golden run record)
-                        │                │                │
-          ┌─────────────┘                │                └──────────────┐
-          ▼                              ▼                               ▼
-   pytest asserts             derive_dag.py writes            generate.sh records
-   the run reproduces         userstory_dag_derived.yaml      the SAME run under
-   expect: + snapshot         (merged by build_node_index)    asciinema → the GIF
+scenarios/<id>.yaml ─── manifest: fixtures, semantic answers, expectations,
+        │                DAG bindings, recording (segments to stitch)
+        ▼
+harness/materialize.py ── real finance root: config, categories, CSV, opening
+        │                  journal, hledger-flow import dirs, the receipt image
+        │                  rendered from the manifest (receipt_renderer.py)
+        ▼
+gifs/automation/receipt_editor.py ── drives the REAL TUI (pexpect, headless).
+        │   The TUI announces the focused question (focus markers); the driver
+        │   answers it from {question_id: Answer} (harness/answers.py)
+        ▼
+scenarios/_runs/<slug>.run.json ── golden run record: facts + label +
+        │                           fingerprint
+   ┌────┴──────────────┬────────────────────────┬────────────────────────────┐
+   ▼                   ▼                        ▼                            ▼
+pytest             derive_dag.py            record_scenario.sh            receipt_renderer.py
+test_scenarios     → userstory_dag_         records the SAME run under    → gifs/assets/receipts/
+(real run ==       derived.yaml (overlay    asciinema → agg → MP4;        <stem>.png + _boxes.json
+expect + golden)   over the base YAML)      markers.py turns the cast     (boxes keyed by question id)
+                                            into the sidecar; typed input
+                                            segments + stitch per manifest
 ```
 
-Change the code or the manifest, re-run the harness, and the golden record, the
-DAG and (on next recording) the GIF all update together with **real new
-behaviour on real test data**.
+Always-on guards (`test/scenarios/test_dag_sync.py`, `test_media_sync.py`,
+`test/scenarios/test_receipt_assets.py`) fail the build when any derived artefact
+no longer matches the golden run: a code change that alters the run is red
+until `scenarios/regenerate.sh` and `gifs/scripts/record_scenario.sh` are
+re-run and their outputs committed.
 
-## The manifest (`scenarios/<id>.yaml`)
+## The manifest
 
-The only place a scenario's facts are authored. Sections:
+```yaml
+id: US-2b.3
+title: ...
+section: "Step 2b: Receipt Labelling"
+gif_video: 2b3_full_path                 # stem of the stitched video
 
-- `fixtures:` — config template, category tree, bank CSV, starting journal,
-  the receipt-image seed. Materialised into a finance root by
-  `harness/materialize.py` (this replaced the hardcoded duplicates #4).
-- `script:` — the TUI answers, **semantic** (`account: {bank: triodos, account_type: checking}`, `currency: EUR`). `harness/resolve.py` maps them to
-  the concrete TUI indices (currency index from the `Currency` enum, account
-  index from `account_configs` order).
-- `expect:` — the facts the produced label JSON must contain. The test asserts
-  these against the **real** run, so a TUI regression is caught (the old
-  fixture-loading test could not catch it).
-- `dag.node_bindings:` — templates (filled from the run's derived `facts`) that
-  become each DAG node's label/desc.
+fixtures:
+  config_template: 1_bank_5_assets.yaml  # test/fixtures/config_templates/
+  categories: {...}                      # categories.yaml content
+  starting_journal: |                    # opening balances
+  bank_csv: {filename, header, rows, expect_mismatch}
+  receipt_image_stem: atm_london         # the image the TUI labels = the page's image
 
-## Running it
+script:                                  # semantic answers, ONE place
+  date: "2025-03-20"
+  time: "14:00"
+  withdrawal: {source_account, source_currency, amount_debited, atm_fee,
+               bank_fee, exchange_rate}  # ATM withdrawal flow
+  accounts: [{account, currency, amount, change}, ...]   # split payments;
+                                         # a block with change > amount is a RETURN
+  mismatch: {choice, cli: [{expect, send}], resume_expect}  # inline matching CLI
+  account / currency / amount / change   # legacy single block
+  shop: {name, street, house_nr, zipcode, city, country}
+  subtotal: "" ; total_tax: "7.35"
+
+expect:                                  # asserted against the REAL label JSON
+  the_date, receipt_category, shop_name, shop_zipcode, ..., account, currency,
+  tendered_amount_out, change_returned, total_tax, n_account_transactions,
+  account_2, amount_2, returned_amount, source_account, debited_amount,
+  debited_currency, withdrawn_amount, exchange_rate, atm_fee, bank_fee
+
+dag:
+  segment_nodes: [...]
+  node_bindings: {node_id: {label, desc}} # templates filled from run facts
+
+recording:
+  demo_dir: 2b_label_foreign_currency    # gifs/<demo_dir>/{recordings,output}
+  title: "..."
+  tui_node: tui_atm_100gbp
+  node_markers: {img, nolbl, lbl, match_cli}
+  after_state_field: ".withdrawal_metadata.exchange_rate"
+  segment_markers: {config: {accounts: [...], dir_paths, file_names,
+                    categorisation, matching_algo}, categories, starting_journal,
+                    bank_csv}             # DAG ids for the typed input segments
+  stitch: [config, categories, starting_journal, bank_csv, tui]
+```
+
+`harness/answers.py` resolves the semantic answers to TUI inputs keyed by the
+TUI's `question_id`s (tui-image-labeller): vertical choices against the exact
+option list the TUI shows (sorted unique `holder:bank:type`; `Currency` enum
+order), `y`/`n` toggles by their letter shortcut. The question ORDER is owned
+by the TUI: the driver answers whatever is focused, so withdrawal, split,
+return and inline-CLI flows need no per-demo code.
+
+## Commands
 
 ```bash
-# one real run + write the golden record
-python -m scenarios.harness.run_scenario US-2b.1 --update
+# prerequisites once per machine (asciinema, agg, ffmpeg, python stack, hledger)
+gifs/scripts/ensure_tools.sh
 
-# re-run and diff against the golden (fails on drift)
-python -m scenarios.harness.run_scenario US-2b.1 --check
+# real run + golden + DAG overlay (all manifests, or the ones named)
+scenarios/regenerate.sh [US-2b.3 ...]
 
-# regenerate the DAG overlay from the golden record(s)
-python -m scenarios.harness.derive_dag           # all
-python -m scenarios.harness.derive_dag US-2b.1   # one
+# record the demo video of one scenario (materialise -> asciinema -> agg ->
+# sidecar -> typed input segments -> stitched full-path video)
+gifs/scripts/record_scenario.sh US-2b.3
+./build_userstories.sh --gif 2b_label_foreign_currency      # same, via the wrapper
 
-# do all of the above for every scenario (after a code/fixture change)
-scenarios/regenerate.sh
+# receipt images + boxes for every manifest
+python -m gifs.automation.receipt_renderer --all
+
+# site
+./build_userstories.sh --site --serve
+
+# publish the referenced videos to the `site-media` release (needs gh)
+gifs/scripts/publish_media.sh --dry-run
 ```
 
-Prerequisites (see the memory note / CI): the `hledger_preprocessor` conda env,
-`hledger` + `hledger-flow` on `PATH`, and `tui_labeller` + `pexpect` installed.
-Runs are headless (`MPLBACKEND=Agg`, `HLEDGER_PREPROCESSOR_HEADLESS=1`).
+Runs are headless (`MPLBACKEND=Agg`, `HLEDGER_PREPROCESSOR_HEADLESS=1`) and
+record with `TUI_LABELLER_FOCUS_MARKERS=1`; `record_scenario.sh` sets all of
+them. `run_scenario.py ... --check` diffs a fresh run against the golden.
 
-## How the three consumers stay in sync
+## What is real, what is typed
 
-- **Tests** — `test/scenarios/test_scenarios.py` (parametrised over every
-  manifest) runs the real run and asserts it matches `expect:` **and** the
-  committed golden `scenarios/_runs/<slug>.run.json`. `test/scenarios/test_dag_sync.py`
-  (fast, always runs) asserts the committed DAG overlay equals `derive()` from
-  the committed run records, and that every manifest has a golden. If code
-  changes what the run produces, the tests fail until you re-run
-  `regenerate.sh` and commit the new golden + overlay. That failure is what
-  makes "update the code → the GIF and DAG update" an enforced build property.
-- **DAG** — `build_node_index` (in `user_stories/dag/story_components.py`)
-  overlays `userstory_dag_derived.yaml` over the hand-authored base YAML. The
-  base YAML (with its comments and anchors) is never rewritten. `build_userstories.sh`
-  refreshes the overlay from the committed run records before generating the site.
-- **GIF** — `gifs/automation/receipt_editor.py::main()` derives the recording's
-  answers from the manifest (env `SCENARIO_ID`, default `US-2b.1`), and
-  `setup_test_environment.py` materialises the demo fixtures from the manifest.
-  So the recorded TUI segment uses exactly the tested values. By design, the
-  surrounding config/CSV/journal *segments* stay PIL-typed static displays (real
-  file dumps flash by and are hard to read); only the TUI interaction is a real
-  recording.
+- The TUI segment is always the real program driven by the scripted answers.
+- The config, categories, opening-journal and bank-CSV segments are *typed
+  renderings of the input files the run actually used* (read back from the
+  materialised root). Showing inputs this way is allowed; outputs (labels,
+  journals) are never rendered by hand — a journal segment appears only when
+  it is produced by the real pipeline.
+- The receipt image is rendered from the manifest; the TUI labels that same
+  image, and the site highlights its boxes by question id.
 
-## Adding a new scenario (templating)
+## Timing
 
-1. Copy `scenarios/us_2b_1.yaml` to `scenarios/<slug>.yaml`, set `id`, `title`,
-   `section`, `gif_video`, and edit `fixtures` / `script` / `expect` /
-   `dag.node_bindings` for the new scenario. Use the existing DAG node ids from
-   `userstory_dag_data.yaml` in `node_bindings`.
-1. `python -m scenarios.harness.run_scenario <id> --update` to produce the
-   golden record. Confirm the printed `facts` are what you expect.
-1. `python -m scenarios.harness.derive_dag` to refresh the overlay.
-1. No new test file is needed — `test/scenarios/test_scenarios.py` is
-   parametrised over every manifest, so the new scenario is covered
-   automatically once its golden record + overlay are committed.
-1. For a demo, point the recording at it via `SCENARIO_ID=<id>` (the
-   `ReceiptDemoValues` schema already covers cash / foreign / split / returns —
-   see the other `*_RECEIPT` constants in `receipt_editor.py` for the answer
-   shapes).
+The recording is only as honest as the relay: the driver records just the
+TUI's output (`logfile_read`) and pumps the pty during every pause so each
+redraw is in the cast at the moment it happened; it also stamps
+`hp-drv=<question_id>` before typing, which `markers.py` checks against the
+TUI's focus markers.
 
-The harness resolves indices and derives facts generically, so most scenarios
-need only YAML.
+`gifs/automation/markers.py` is the only cast → sidecar converter. Rendered
+time follows agg's rule exactly (every inter-event gap capped at
+`--idle-time-limit`, plus the last-frame hold) and the builder FAILS when the
+GIF length contradicts the computed timeline instead of stretching it. Field
+timing comes from the TUI's focus markers (`ESC ] 9999 ; hp-focus=<id> BEL`),
+so a field lights up on the receipt exactly when the TUI focuses it. Nodes the
+recording never reaches get no timestamp (the page marks them "not shown"); no
+synthetic timestamps are generated.
 
-## Remaining work / caveats
+## Adding a scenario
 
-- **Config/CSV/journal GIF segments stay PIL-typed — by design.** Only the TUI
-  interaction is a real recording; the surrounding data-file segments remain
-  static PIL-typed displays (stitched by `stitch_full_path.py`) because dumping
-  the real files flashes them past too fast to read. GIF tooling
-  (asciinema/agg/ffmpeg) is not installed locally, so recording is done in the
-  GIF environment / by the user.
-- **`--no-svg` builds show stale DAG.** The PlantUML PNG pre-render
-  (`generate_userstory_artifacts.py`) is overlay-unaware. The deploy and the
-  default `generate_site.py` use the inline Python SVG (overlay-aware), so the
-  live site is correct; only `build_userstories.sh --no-svg` uses stale PNGs.
-- **Non-`receipt-labelling` scenarios.** The harness currently drives the
-  labelling TUI. Matching (Step 3) / plotting (Step 5) scenarios would add
-  analogous `run_*` drivers producing their own run records.
+1. Copy a manifest, set `id`, `title`, `gif_video`, fixtures, `script`,
+   `expect`, `dag.node_bindings`, `recording`.
+1. `scenarios/regenerate.sh <id>` — confirm the printed facts.
+1. `python -m gifs.automation.receipt_renderer --scenario <id>`.
+1. Add the story's `gif_video`/`receipt_image`/`demo_paths` in
+   `user_stories/dag/userstory_dag_data.yaml`; `demo_paths` lists only nodes the
+   recording shows.
+1. Create `gifs/<demo_dir>/generate.sh` as a one-line wrapper around
+   `record_scenario.sh <id>`, record, commit goldens + overlay + sidecars +
+   receipt assets (videos are release-hosted, never committed).
