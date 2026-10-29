@@ -1,6 +1,7 @@
 """Shared helpers for GIF generation tests."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -90,6 +91,14 @@ def run_gif_test(
     """
     project_root = get_project_root()
     monkeypatch.chdir(project_root)
+
+    # Recording needs the asciinema/agg/ffmpeg stack installed by
+    # gifs/scripts/ensure_tools.sh; without it this is a skip, not a failure.
+    for tool in ("asciinema", "ffmpeg"):
+        if not shutil.which(tool):
+            pytest.skip(f"{tool} not installed (gifs/scripts/ensure_tools.sh)")
+    if not (shutil.which("agg") or shutil.which("asciinema-agg")):
+        pytest.skip("agg not installed (gifs/scripts/ensure_tools.sh)")
 
     script_path = project_root / "gifs" / gif_subdir / "generate.sh"
     if not script_path.exists():

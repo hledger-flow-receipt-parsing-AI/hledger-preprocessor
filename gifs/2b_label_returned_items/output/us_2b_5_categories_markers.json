@@ -1,0 +1,9 @@
+{
+  "frame_duration_ms": 40,
+  "markers": {
+    "cat_basic": 0.0,
+    "cat_basic__clothing": 0.0,
+    "cat_basic__groceries": 0.92
+  },
+  "total_duration": 3.56
+}

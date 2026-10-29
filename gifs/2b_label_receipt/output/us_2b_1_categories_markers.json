@@ -1,0 +1,11 @@
+{
+  "frame_duration_ms": 40,
+  "markers": {
+    "cat_basic": 0.0,
+    "cat_basic__abonnement": 4.12,
+    "cat_basic__food": 1.8,
+    "cat_basic__groceries": 0.0,
+    "cat_basic__repairs": 3.28
+  },
+  "total_duration": 7.72
+}

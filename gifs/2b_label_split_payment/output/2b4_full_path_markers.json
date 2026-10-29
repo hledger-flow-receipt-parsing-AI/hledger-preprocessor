@@ -1,64 +1,66 @@
 {
   "markers": {
-    "acct_eur_wallet": 23.16,
+    "acct_eur_wallet": 24.6,
     "acct_triodos_csv": 0.0,
-    "cat_basic__groceries": 74.72,
-    "cat_basic__withdrawl": 77.32,
-    "catcfg_default": 65.4,
-    "csv_split_dinner_30": 90.16,
-    "dirp_default": 32.72,
-    "fnames_default": 49.96,
-    "img_split_dinner": 101.44,
-    "jrnl_dinner_split_card": 166.44,
-    "lbl_dinner_split": 161.5,
-    "malgo_default": 68.12,
-    "nolbl_dinner_split": 103.57,
-    "start_2024_1000eur": 80.24,
-    "tui_dinner_split": 112.21,
-    "tui_dinner_split__amount": 123.15,
-    "tui_dinner_split__amount_2": 130.08,
-    "tui_dinner_split__bank_account": 121.16,
-    "tui_dinner_split__bank_account_2": 128.1,
-    "tui_dinner_split__category": 116.55,
-    "tui_dinner_split__change": 124.44,
-    "tui_dinner_split__change_2": 131.59,
-    "tui_dinner_split__currency": 122.21,
-    "tui_dinner_split__currency_2": 129.14,
-    "tui_dinner_split__date": 112.74,
-    "tui_dinner_split__shop_city": 149.13,
-    "tui_dinner_split__shop_country": 152.17,
-    "tui_dinner_split__shop_house_nr": 145.95,
-    "tui_dinner_split__shop_name": 137.63,
-    "tui_dinner_split__shop_street": 142.46,
-    "tui_dinner_split__shop_zipcode": 147.2,
-    "tui_dinner_split__tax": 155.66,
-    "tui_dinner_split__time": 112.74
+    "cat_extended": 72.36,
+    "cat_extended__food": 72.36,
+    "cat_extended__groceries": 73.32,
+    "catcfg_default": 63.12,
+    "csv_split_dinner_30": 81.32,
+    "dirp_default": 32.6,
+    "fnames_default": 48.4,
+    "img_split_dinner": 91.43,
+    "lbl_dinner_split": 133.81,
+    "malgo_default": 65.76,
+    "nolbl_dinner_split": 93.43,
+    "start_2024_1000eur": 75.96,
+    "tui_dinner_split": 103.97,
+    "tui_dinner_split__add_another": 112.89,
+    "tui_dinner_split__add_another_2": 117.51,
+    "tui_dinner_split__address_selector": 118.52,
+    "tui_dinner_split__amount": 110.8,
+    "tui_dinner_split__amount_2": 115.42,
+    "tui_dinner_split__bank_account": 109.24,
+    "tui_dinner_split__bank_account_2": 113.91,
+    "tui_dinner_split__category": 106.72,
+    "tui_dinner_split__change": 111.9,
+    "tui_dinner_split__change_2": 116.52,
+    "tui_dinner_split__currency": 110.05,
+    "tui_dinner_split__currency_2": 114.69,
+    "tui_dinner_split__date": 103.97,
+    "tui_dinner_split__done": 132.31,
+    "tui_dinner_split__is_withdrawal": 105.47,
+    "tui_dinner_split__shop_city": 126.65,
+    "tui_dinner_split__shop_country": 128.5,
+    "tui_dinner_split__shop_house_nr": 124.05,
+    "tui_dinner_split__shop_name": 119.4,
+    "tui_dinner_split__shop_street": 121.98,
+    "tui_dinner_split__shop_zipcode": 125.13,
+    "tui_dinner_split__subtotal": 130.57,
+    "tui_dinner_split__total_tax": 130.93
   },
+  "run_fingerprint": "3733640e46655831",
   "segments": [
     {
-      "duration": 74.72,
-      "file": "cfg_1b1w.mp4"
+      "duration": 72.36,
+      "file": "us_2b_4_config.mp4"
     },
     {
-      "duration": 5.52,
-      "file": "cat_basic.mp4"
+      "duration": 3.6,
+      "file": "us_2b_4_categories.mp4"
     },
     {
-      "duration": 9.92,
-      "file": "starting_journal.mp4"
+      "duration": 5.36,
+      "file": "us_2b_4_starting_journal.mp4"
     },
     {
-      "duration": 11.28,
-      "file": "bank_csv_split_dinner.mp4"
+      "duration": 8.48,
+      "file": "us_2b_4_bank_csv.mp4"
     },
     {
-      "duration": 65.0,
+      "duration": 54.68,
       "file": "2b_label_split_payment.mp4"
-    },
-    {
-      "duration": 18.24,
-      "file": "journal_output_split_dinner.mp4"
     }
   ],
-  "total_duration": 184.68
+  "total_duration": 144.48
 }

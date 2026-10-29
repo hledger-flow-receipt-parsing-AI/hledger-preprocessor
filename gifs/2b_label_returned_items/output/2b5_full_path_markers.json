@@ -1,55 +1,66 @@
 {
   "markers": {
-    "acct_eur_wallet": 23.16,
+    "acct_eur_wallet": 24.6,
     "acct_triodos_csv": 0.0,
-    "cat_basic__groceries": 74.72,
-    "cat_basic__withdrawl": 77.32,
-    "catcfg_default": 65.4,
-    "dirp_default": 32.72,
-    "fnames_default": 49.96,
-    "img_return_item": 90.16,
-    "jrnl_return_net": 146.16,
-    "lbl_return_item": 141.19,
-    "malgo_default": 68.12,
-    "nolbl_return_item": 92.32,
-    "start_2024_1000eur": 80.24,
-    "tui_return_item": 101.11,
-    "tui_return_item__amount": 111.92,
-    "tui_return_item__bank_account": 109.91,
-    "tui_return_item__category": 105.48,
-    "tui_return_item__change": 113.23,
-    "tui_return_item__currency": 110.97,
-    "tui_return_item__date": 101.65,
-    "tui_return_item__shop_city": 128.45,
-    "tui_return_item__shop_country": 131.53,
-    "tui_return_item__shop_house_nr": 124.8,
-    "tui_return_item__shop_name": 119.33,
-    "tui_return_item__shop_street": 121.04,
-    "tui_return_item__shop_zipcode": 126.06,
-    "tui_return_item__tax": 135.17,
-    "tui_return_item__time": 101.65
+    "cat_basic": 72.36,
+    "cat_basic__clothing": 72.36,
+    "cat_basic__groceries": 73.28,
+    "catcfg_default": 63.12,
+    "csv_return_5000": 81.28,
+    "dirp_default": 32.6,
+    "fnames_default": 48.4,
+    "img_return_item": 90.8,
+    "lbl_return_item": 131.67,
+    "malgo_default": 65.76,
+    "nolbl_return_item": 92.8,
+    "start_2024_1000eur": 75.92,
+    "tui_return_item": 103.38,
+    "tui_return_item__add_another": 112.19,
+    "tui_return_item__add_another_2": 116.81,
+    "tui_return_item__address_selector": 117.82,
+    "tui_return_item__amount": 110.11,
+    "tui_return_item__amount_2": 114.73,
+    "tui_return_item__bank_account": 108.54,
+    "tui_return_item__bank_account_2": 113.21,
+    "tui_return_item__category": 106.13,
+    "tui_return_item__change": 111.2,
+    "tui_return_item__change_2": 115.69,
+    "tui_return_item__currency": 109.35,
+    "tui_return_item__currency_2": 113.99,
+    "tui_return_item__date": 103.38,
+    "tui_return_item__done": 130.17,
+    "tui_return_item__is_withdrawal": 104.88,
+    "tui_return_item__shop_city": 124.51,
+    "tui_return_item__shop_country": 126.36,
+    "tui_return_item__shop_house_nr": 121.91,
+    "tui_return_item__shop_name": 118.7,
+    "tui_return_item__shop_street": 119.73,
+    "tui_return_item__shop_zipcode": 122.99,
+    "tui_return_item__subtotal": 128.44,
+    "tui_return_item__total_tax": 128.79
   },
+  "run_fingerprint": "11a78146cf3b8e67",
   "segments": [
     {
-      "duration": 74.72,
-      "file": "cfg_1b1w.mp4"
+      "duration": 72.36,
+      "file": "us_2b_5_config.mp4"
     },
     {
-      "duration": 5.52,
-      "file": "cat_basic.mp4"
+      "duration": 3.56,
+      "file": "us_2b_5_categories.mp4"
     },
     {
-      "duration": 9.92,
-      "file": "starting_journal.mp4"
+      "duration": 5.36,
+      "file": "us_2b_5_starting_journal.mp4"
     },
     {
-      "duration": 56.0,
+      "duration": 7.88,
+      "file": "us_2b_5_bank_csv.mp4"
+    },
+    {
+      "duration": 53.2,
       "file": "2b_label_returned_items.mp4"
-    },
-    {
-      "duration": 13.96,
-      "file": "journal_output_return_net.mp4"
     }
   ],
-  "total_duration": 160.12
+  "total_duration": 142.36
 }

@@ -1,55 +1,58 @@
 {
   "markers": {
-    "acct_eur_wallet": 23.16,
+    "acct_eur_wallet": 24.6,
     "acct_triodos_csv": 0.0,
-    "cat_basic__groceries": 74.72,
-    "cat_basic__withdrawl": 77.32,
-    "catcfg_default": 65.4,
-    "dirp_default": 32.72,
-    "fnames_default": 49.96,
-    "img_coffee_cash": 90.16,
-    "jrnl_groceries_ekoplaza": 145.66,
-    "lbl_coffee_cash": 139.0,
-    "malgo_default": 68.12,
-    "nolbl_coffee_cash": 93.23,
-    "start_2024_1000eur": 80.24,
-    "tui_coffee_cash": 101.99,
-    "tui_coffee_cash__amount": 118.7,
-    "tui_coffee_cash__bank_account": 117.35,
-    "tui_coffee_cash__category": 114.99,
-    "tui_coffee_cash__change": 119.63,
-    "tui_coffee_cash__currency": 118.02,
-    "tui_coffee_cash__date": 102.38,
-    "tui_coffee_cash__shop_city": 133.01,
-    "tui_coffee_cash__shop_country": 134.33,
-    "tui_coffee_cash__shop_house_nr": 130.87,
-    "tui_coffee_cash__shop_name": 127.46,
-    "tui_coffee_cash__shop_street": 129.29,
-    "tui_coffee_cash__shop_zipcode": 131.77,
-    "tui_coffee_cash__tax": 135.99,
-    "tui_coffee_cash__time": 102.38
+    "cat_basic": 72.36,
+    "cat_basic__abonnement": 76.48,
+    "cat_basic__food": 74.16,
+    "cat_basic__groceries": 72.36,
+    "cat_basic__repairs": 75.64,
+    "catcfg_default": 63.12,
+    "dirp_default": 32.6,
+    "fnames_default": 48.4,
+    "img_coffee_cash": 87.07,
+    "lbl_coffee_cash": 123.63,
+    "malgo_default": 65.76,
+    "nolbl_coffee_cash": 89.08,
+    "start_2024_1000eur": 80.08,
+    "tui_coffee_cash": 99.62,
+    "tui_coffee_cash__add_another": 108.23,
+    "tui_coffee_cash__address_selector": 109.23,
+    "tui_coffee_cash__amount": 106.02,
+    "tui_coffee_cash__bank_account": 104.45,
+    "tui_coffee_cash__category": 102.37,
+    "tui_coffee_cash__change": 107.11,
+    "tui_coffee_cash__currency": 105.26,
+    "tui_coffee_cash__date": 99.62,
+    "tui_coffee_cash__done": 122.14,
+    "tui_coffee_cash__is_withdrawal": 101.14,
+    "tui_coffee_cash__shop_city": 116.71,
+    "tui_coffee_cash__shop_country": 118.34,
+    "tui_coffee_cash__shop_house_nr": 114.11,
+    "tui_coffee_cash__shop_name": 110.09,
+    "tui_coffee_cash__shop_street": 112.15,
+    "tui_coffee_cash__shop_zipcode": 115.19,
+    "tui_coffee_cash__subtotal": 120.41,
+    "tui_coffee_cash__total_tax": 120.77
   },
+  "run_fingerprint": "611e119849ab1b6c",
   "segments": [
     {
-      "duration": 74.72,
-      "file": "cfg_1b1w.mp4"
+      "duration": 72.36,
+      "file": "us_2b_2_config.mp4"
     },
     {
-      "duration": 5.52,
-      "file": "cat_basic.mp4"
+      "duration": 7.72,
+      "file": "us_2b_2_categories.mp4"
     },
     {
-      "duration": 9.92,
-      "file": "starting_journal.mp4"
+      "duration": 5.36,
+      "file": "us_2b_2_starting_journal.mp4"
     },
     {
-      "duration": 55.5,
+      "duration": 48.88,
       "file": "2b_label_cash_receipt.mp4"
-    },
-    {
-      "duration": 11.6,
-      "file": "journal_output.mp4"
     }
   ],
-  "total_duration": 157.26
+  "total_duration": 134.32
 }

@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import html as html_mod
+import importlib.util
 import json
 import re
 import shutil
@@ -189,53 +190,50 @@ def discover_cast_files(*, gifs_root: Path) -> Dict[str, Path]:
 
 
 NODE_MARKER_RE = re.compile(r"@@NODE:(\w+)@@")
+# Invisible node marker emitted while the TUI owns the screen (OSC string).
+HIDDEN_NODE_MARKER_RE = re.compile(r"\x1b\]9999;hp-node=(\w+)\x07")
+
+
+def _markers_module():
+    """gifs/automation/markers.py, loaded by path.
+
+    It is the single owner of the cast -> rendered-time rule; importing the
+    ``gifs.automation`` package would drag in pexpect, which the site build
+    (and the docs deploy job) does not have.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "hp_markers", GIFS_ROOT / "automation" / "markers.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
 # Comprehensive ANSI escape stripper: SGR, cursor movement, clear screen, etc.
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]|\x1b\].*?\x07")
 
 
 def _build_rendered_times(
     *, cast_path: Path
-) -> Tuple[List[Tuple[float, str]], List[float], float]:
+) -> Tuple[List[Tuple[float, str]], List[float], Optional[float]]:
     """Parse a .cast file and compute rendered (idle-compressed) timestamps.
 
-    ``agg`` (v1.7.0) uses its own default ``--idle-time-limit`` of **5 s** as
-    the threshold for detecting idle gaps.  Gaps exceeding this threshold are
-    capped to the ``.cast`` header's ``idle_time_limit`` value (e.g. 2 s).
-    We replicate this exact behaviour so that extracted marker timestamps
-    match the rendered video.
+    Delegates to ``gifs/automation/markers.py`` so the site and the sidecar
+    builder use ONE rule: every inter-event gap is capped at the recording's
+    ``idle_time_limit`` (what agg does with ``--idle-time-limit``).
 
-    Returns ``(events, rendered_times, idle_limit)`` where *events* is a
-    list of ``(raw_ts, data)`` tuples and *rendered_times* is the
-    corresponding rendered timestamp for each event.
+    Returns ``(events, rendered_times, idle_limit)``.
     """
-    AGG_IDLE_THRESHOLD = 5.0  # agg's built-in default --idle-time-limit
-
-    events: List[Tuple[float, str]] = []
-    idle_limit: Optional[float] = None
+    markers = _markers_module()
     try:
-        with open(cast_path) as f:
-            header = json.loads(f.readline())
-            idle_limit = header.get("idle_time_limit")
-            for line in f:
-                row = json.loads(line)
-                events.append((row[0], row[2]))
+        header, events = markers.parse_cast(cast_path=cast_path)
     except (json.JSONDecodeError, OSError):
         return [], [], None
-
-    rendered: List[float] = []
-    rendered_t = 0.0
-    prev_raw = 0.0
-    for i, (raw_t, _data) in enumerate(events):
-        if i == 0:
-            rendered_t = raw_t
-        else:
-            gap = raw_t - prev_raw
-            if gap > AGG_IDLE_THRESHOLD:
-                gap = idle_limit if idle_limit else AGG_IDLE_THRESHOLD
-            rendered_t += gap
-        rendered.append(rendered_t)
-        prev_raw = raw_t
-
+    idle_limit = header.get("idle_time_limit")
+    rendered = markers.rendered_times(
+        events=events, idle_limit=float(idle_limit or 5.0)
+    )
     return events, rendered, idle_limit
 
 
@@ -248,10 +246,11 @@ def parse_cast_node_markers(*, cast_path: Path) -> Dict[str, float]:
     events, rendered, _idle = _build_rendered_times(cast_path=cast_path)
     markers: Dict[str, float] = {}
     for i, (raw_t, data) in enumerate(events):
-        for m in NODE_MARKER_RE.finditer(data):
-            nid = m.group(1)
-            if nid not in markers:
-                markers[nid] = round(rendered[i], 2)
+        for regex in (NODE_MARKER_RE, HIDDEN_NODE_MARKER_RE):
+            for m in regex.finditer(data):
+                nid = m.group(1)
+                if nid not in markers:
+                    markers[nid] = round(rendered[i], 2)
     return markers
 
 
@@ -299,8 +298,10 @@ def get_video_for_story(
         # (asset name convention: "<stem>.mp4").
         if MEDIA_BASE_URL:
             return Path(f"{gif_video}.mp4")
-    # Fallback to section-level default
-    return get_video_for_section(section=section, video_map=video_map)
+    # No section-level fallback: a story without its own recording shows an
+    # honest "no demo yet" state (locally and on the deployed site alike)
+    # instead of another story's video with made-up DAG timing.
+    return None
 
 
 def get_markers_for_story(
@@ -1838,6 +1839,7 @@ a:hover { text-decoration: underline; }
 /* DAG node highlighting */
 .dag-node { cursor: pointer; transition: opacity 0.2s; }
 .dag-node.unreachable { cursor: default; opacity: __NODE_OP__; pointer-events: none; }
+.dag-node.no-marker { opacity: 0.45; cursor: default; }
 .dag-edge.unreachable { opacity: __EDGE_OP__; pointer-events: none; }
 .dag-node.active polygon,
 .dag-node.active ellipse,
@@ -2117,6 +2119,17 @@ def generate_js() -> str:
 
   var currentIdx = 0;
   var allNodes = svgContainer.querySelectorAll('.dag-node');
+  // Nodes the recording never reaches have no timestamp.  Say so instead of
+  // pretending (no synthetic times are generated any more).
+  allNodes.forEach(function(n) {
+    var nid = n.getAttribute('data-node');
+    if (nid && TIMESTAMPS[nid] === undefined) {
+      n.classList.add('no-marker');
+      var t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      t.textContent = 'Not shown in this demo recording';
+      n.appendChild(t);
+    }
+  });
   var clusters = svgContainer.querySelectorAll('.dag-cluster');
   var layerIndicator = document.getElementById('layer-indicator-name');
 
@@ -3741,7 +3754,10 @@ def generate_story_html(
         main += "&middot; click a node to seek &middot; space to play/pause"
         main += "</div>\n"
     else:
-        main += '<div class="coming-soon">Demo video coming soon</div>\n'
+        main += (
+            '<div class="coming-soon">No demo recorded for this story'
+            " yet</div>\n"
+        )
     main += "</div>\n"  # close zoom-pane-inner
     main += "</div>\n"  # close video-section zoom-pane
 
@@ -3919,13 +3935,6 @@ def copy_assets(
                 if vid_path.name not in copied:
                     shutil.copy2(vid_path, vid_dir / vid_path.name)
                     copied.add(vid_path.name)
-
-        # Also copy section-level videos (sections without per-story GIFs)
-        for section in sections:
-            vid = get_video_for_section(section=section, video_map=video_map)
-            if vid and vid.name not in copied:
-                shutil.copy2(vid, vid_dir / vid.name)
-                copied.add(vid.name)
 
     # Copy receipt images
     receipt_dir = output_dir / "assets" / "receipts"
@@ -4159,20 +4168,9 @@ def main() -> None:
                 if child_ts:
                     timestamps[marker_id] = min(child_ts)
 
-        # If no marker-derived timestamps, interpolate evenly across the
-        # cast file duration (or fall back to 2s spacing).
-        if not timestamps and marker_sequence:
-            cast_dur = get_cast_duration_for_section(
-                section=section, cast_map=cast_map
-            )
-            n = len(marker_sequence)
-            step = (cast_dur / n) if cast_dur and n > 1 else 2.0
-            for idx_m, mid in enumerate(marker_sequence):
-                timestamps[mid] = round(idx_m * step, 2)
-
         # Full-path nodes that appear in paths but not in demo_paths may
         # have real timestamps in raw_markers (from the stitched video's
-        # sidecar JSON).  Use those first before falling back to synthetic.
+        # sidecar JSON).
         missing_nodes = [
             nid
             for nid in node_path
@@ -4182,13 +4180,14 @@ def main() -> None:
             if nid in raw_markers:
                 timestamps[nid] = raw_markers[nid]
                 missing_nodes.remove(nid)
-        # Remaining nodes with no marker data get synthetic timestamps
-        # at evenly-spaced intervals after the last real marker.
-        if missing_nodes and timestamps:
-            last_ts = max(timestamps.values())
-            step = 2.0  # 2-second spacing for synthetic timestamps
-            for idx_m, nid in enumerate(missing_nodes, start=1):
-                timestamps[nid] = round(last_ts + idx_m * step, 2)
+        # Nodes the recording never reaches get NO timestamp (the page marks
+        # them "not shown in this demo"); synthetic, evenly spaced times used
+        # to be invented here and made the DAG lie about the video.
+        if missing_nodes and video_filename:
+            print(
+                f"  note: {story['id']}: nodes without a video marker: "
+                + ", ".join(missing_nodes)
+            )
 
         # Build per-node filtered component map from YAML component_filter
         filtered_components_map: Dict[str, List[Dict]] = {}

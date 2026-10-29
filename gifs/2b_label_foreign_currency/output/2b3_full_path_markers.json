@@ -1,61 +1,69 @@
 {
   "markers": {
-    "acct_btc_wallet": 41.96,
-    "acct_eur_wallet": 23.16,
-    "acct_gbp_wallet": 32.72,
-    "acct_gold_wallet": 52.4,
-    "acct_silver_wallet": 61.56,
+    "acct_btc_wallet": 39.72,
+    "acct_eur_wallet": 23.72,
+    "acct_gbp_wallet": 31.72,
+    "acct_gold_wallet": 47.68,
+    "acct_silver_wallet": 55.72,
     "acct_triodos_csv": 0.0,
-    "cat_basic__groceries": 113.0,
-    "cat_basic__withdrawl": 115.6,
-    "catcfg_default": 103.68,
-    "csv_atm_gbp_11750": 128.44,
-    "dirp_default": 70.88,
-    "fnames_default": 88.24,
-    "img_atm_gbp": 139.8,
-    "jrnl_triodos_debit_gbp": 233.97,
-    "jrnl_wallet_gbp": 224.85,
-    "lbl_atm_100gbp": 190.64,
-    "malgo_default": 106.4,
-    "nolbl_atm_100gbp": 141.95,
-    "out_currency_convert": 206.02,
-    "start_2024_1000eur": 118.52,
-    "tui_atm_100gbp": 151.0,
-    "tui_atm_100gbp__bank_account": 176.5,
-    "tui_atm_100gbp__category": 156.98,
-    "tui_atm_100gbp__currency": 188.34,
-    "tui_atm_100gbp__date": 151.53,
-    "tui_atm_100gbp__time": 151.53
+    "cat_basic": 103.6,
+    "cat_basic__cash": 103.6,
+    "cat_basic__groceries": 104.72,
+    "catcfg_default": 94.36,
+    "csv_atm_gbp_11750": 112.72,
+    "dirp_default": 63.84,
+    "fnames_default": 79.64,
+    "img_atm_gbp": 122.77,
+    "lbl_atm_100gbp": 163.27,
+    "malgo_default": 97.0,
+    "nolbl_atm_100gbp": 124.78,
+    "start_2024_1000eur": 107.36,
+    "tui_atm_100gbp": 135.34,
+    "tui_atm_100gbp__add_another": 144.23,
+    "tui_atm_100gbp__address_selector": 148.66,
+    "tui_atm_100gbp__atm_fee": 145.29,
+    "tui_atm_100gbp__bank_account": 141.29,
+    "tui_atm_100gbp__bank_fee": 146.16,
+    "tui_atm_100gbp__change": 143.0,
+    "tui_atm_100gbp__currency": 142.13,
+    "tui_atm_100gbp__date": 135.34,
+    "tui_atm_100gbp__done": 161.77,
+    "tui_atm_100gbp__exchange_rate": 147.15,
+    "tui_atm_100gbp__is_withdrawal": 136.85,
+    "tui_atm_100gbp__shop_city": 156.51,
+    "tui_atm_100gbp__shop_country": 158.03,
+    "tui_atm_100gbp__shop_house_nr": 153.92,
+    "tui_atm_100gbp__shop_name": 149.59,
+    "tui_atm_100gbp__shop_street": 151.62,
+    "tui_atm_100gbp__shop_zipcode": 154.88,
+    "tui_atm_100gbp__subtotal": 160.44,
+    "tui_atm_100gbp__total_tax": 160.79,
+    "tui_atm_100gbp__withdrawal_amount": 139.66,
+    "tui_atm_100gbp__withdrawal_currency": 138.88,
+    "tui_atm_100gbp__withdrawal_source": 138.12
   },
+  "run_fingerprint": "bfdc2dc37642df3d",
   "segments": [
     {
-      "duration": 113.0,
-      "file": "cfg_1b5a.mp4"
+      "duration": 103.6,
+      "file": "us_2b_3_config.mp4"
     },
     {
-      "duration": 5.52,
-      "file": "cat_basic.mp4"
+      "duration": 3.76,
+      "file": "us_2b_3_categories.mp4"
     },
     {
-      "duration": 9.92,
-      "file": "starting_journal.mp4"
+      "duration": 5.36,
+      "file": "us_2b_3_starting_journal.mp4"
     },
     {
-      "duration": 11.36,
-      "file": "bank_csv_atm_gbp.mp4"
+      "duration": 8.4,
+      "file": "us_2b_3_bank_csv.mp4"
     },
     {
-      "duration": 59.09,
+      "duration": 52.84,
       "file": "2b_label_foreign_currency.mp4"
-    },
-    {
-      "duration": 25.96,
-      "file": "3b_foreign_currency_match.mp4"
-    },
-    {
-      "duration": 12.72,
-      "file": "journal_output_atm_gbp.mp4"
     }
   ],
-  "total_duration": 237.57
+  "total_duration": 173.96
 }

@@ -1,14 +1,33 @@
 {
   "markers": {
-    "img_atm_gbp": 0.0,
-    "lbl_atm_100gbp": 50.84,
-    "nolbl_atm_100gbp": 2.15,
-    "tui_atm_100gbp": 11.2,
-    "tui_atm_100gbp__bank_account": 36.7,
-    "tui_atm_100gbp__category": 17.18,
-    "tui_atm_100gbp__currency": 48.54,
-    "tui_atm_100gbp__date": 11.73,
-    "tui_atm_100gbp__time": 11.73
+    "img_atm_gbp": 1.65,
+    "lbl_atm_100gbp": 42.15,
+    "nolbl_atm_100gbp": 3.66,
+    "tui_atm_100gbp": 14.22,
+    "tui_atm_100gbp__add_another": 23.11,
+    "tui_atm_100gbp__address_selector": 27.54,
+    "tui_atm_100gbp__atm_fee": 24.17,
+    "tui_atm_100gbp__bank_account": 20.17,
+    "tui_atm_100gbp__bank_fee": 25.04,
+    "tui_atm_100gbp__change": 21.88,
+    "tui_atm_100gbp__currency": 21.01,
+    "tui_atm_100gbp__date": 14.22,
+    "tui_atm_100gbp__done": 40.65,
+    "tui_atm_100gbp__exchange_rate": 26.03,
+    "tui_atm_100gbp__is_withdrawal": 15.73,
+    "tui_atm_100gbp__shop_city": 35.39,
+    "tui_atm_100gbp__shop_country": 36.91,
+    "tui_atm_100gbp__shop_house_nr": 32.8,
+    "tui_atm_100gbp__shop_name": 28.47,
+    "tui_atm_100gbp__shop_street": 30.5,
+    "tui_atm_100gbp__shop_zipcode": 33.76,
+    "tui_atm_100gbp__subtotal": 39.32,
+    "tui_atm_100gbp__total_tax": 39.67,
+    "tui_atm_100gbp__withdrawal_amount": 18.54,
+    "tui_atm_100gbp__withdrawal_currency": 17.76,
+    "tui_atm_100gbp__withdrawal_source": 17.0
   },
-  "total_duration": 59.09
+  "run_fingerprint": "bfdc2dc37642df3d",
+  "source": "focus",
+  "total_duration": 52.85
 }

@@ -7,11 +7,12 @@ Two levels of verification:
    to each field's marker timestamp, and assert that exactly the correct SVG
    bounding-box rect has the CSS 'active' class.
 
-2. **Cast ground-truth** (TestCastGroundTruth):
-   Extracts the actual moment each field's content is typed from the .cast
-   file (by detecting key overlay events), and compares against the marker
-   JSON timestamps.  This catches the wall-clock calibration drift that
-   causes markers to be off from what's actually happening in the recording.
+2. **Cast ground truth** (TestCastGroundTruth):
+   Re-derives every scenario's sidecar from its .cast with
+   gifs/automation/markers.py and compares it with the committed sidecar,
+   and checks that the driver typed each answer while the TUI reported that
+   question focused (``hp-drv`` vs ``hp-focus`` markers).  No heuristics:
+   both timelines are written by the programs themselves.
 
 Run:
     source ~/miniconda3/etc/profile.d/conda.sh && conda activate hledger_preprocessor  # noqa: E501
@@ -19,7 +20,6 @@ Run:
 """
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -357,362 +357,84 @@ class TestHighlightTransitions:
 
 
 # ---------------------------------------------------------------------------
-# Cast ground-truth: extract actual field start times from .cast content,
-# then apply the same raw→GIF time mapping used by generate.sh.
+# Cast ground truth: the committed sidecar must be exactly what the cast says
 # ---------------------------------------------------------------------------
-GIF_FILE = (
-    PROJECT_ROOT
-    / "gifs"
-    / "2b_label_receipt"
-    / "output"
-    / "2b_label_receipt.gif"
+import importlib.util  # noqa: E402
+import sys  # noqa: E402
+
+import yaml  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location(
+    "hp_markers", PROJECT_ROOT / "gifs" / "automation" / "markers.py"
+)
+assert _spec is not None and _spec.loader is not None
+hp_markers = importlib.util.module_from_spec(_spec)
+sys.modules["hp_markers"] = hp_markers
+_spec.loader.exec_module(hp_markers)
+
+IDLE_LIMIT = float(
+    (
+        yaml.safe_load((PROJECT_ROOT / "gifs" / "gif_config.yaml").read_text())
+        or {}
+    )
+    .get("rendering", {})
+    .get("idle_time_limit", 2)
 )
 
 
-def _extract_key_overlay_events(cast_path: Path) -> list:
-    """Parse key overlay events from a .cast file.
-
-    The recording displays pressed keys in a bottom-right overlay region
-    (row 49, column 106) as ``[  key  ]``.  This function extracts
-    (timestamp, key_label) pairs from those output events.
-    """
-    events = []
-    with open(cast_path) as f:
-        f.readline()  # skip header
-        for line in f:
-            row = json.loads(line)
-            ts, typ, data = row[0], row[1], row[2]
-            if typ != "o":
-                continue
-            # Key overlay is rendered at row 49, col 106
-            if "49;" not in data:
-                continue
-            m = re.search(r"\[\s*(\S+?)\s*\]", data)
-            if m:
-                events.append((ts, m.group(1)))
-    return events
+def _recorded_scenarios() -> list:
+    found = []
+    for manifest_path in sorted((PROJECT_ROOT / "scenarios").glob("us_*.yaml")):
+        manifest = yaml.safe_load(manifest_path.read_text())
+        recording = manifest.get("recording")
+        if recording:
+            found.append((manifest["id"], recording))
+    return found
 
 
-def _build_raw_to_gif_mapper(cast_path: Path, gif_path: Path):
-    """Build the same raw→GIF time mapping that generate.sh uses.
-
-    Returns a callable ``raw_to_gif(raw_ts) -> gif_ts``.
-    """
-    from PIL import Image
-
-    with open(cast_path) as f:
-        header = json.loads(f.readline())
-        idle_limit = header.get("idle_time_limit")
-        raw_events = []
-        for line in f:
-            row = json.loads(line)
-            raw_events.append((row[0], row[2]))
-
-    img = Image.open(gif_path)
-    gif_durs_ms = []
-    try:
-        while True:
-            gif_durs_ms.append(img.info.get("duration", 100))
-            img.seek(img.tell() + 1)
-    except EOFError:
-        pass
-    gif_cum = [0.0]
-    for d in gif_durs_ms:
-        gif_cum.append(gif_cum[-1] + d / 1000.0)
-
-    AGG_THRESHOLD = 5.0
-    gap_event = None
-    for i in range(1, len(raw_events)):
-        if raw_events[i][0] - raw_events[i - 1][0] > AGG_THRESHOLD:
-            gap_event = i
-            break
-
-    if gap_event is not None:
-        seg1_raw_start = raw_events[0][0]
-        seg1_raw_end = raw_events[gap_event - 1][0]
-        seg2_raw_start = raw_events[gap_event][0]
-        seg2_raw_end = raw_events[-1][0]
-        compressed_dt = idle_limit if idle_limit else 2.0
-        target_ms = int(compressed_dt * 1000)
-        candidates = [fi for fi, d in enumerate(gif_durs_ms) if d == target_ms]
-
-        gap_frame = None
-        if len(candidates) == 1:
-            gap_frame = candidates[0]
-        elif candidates:
-            expected_frac = gap_event / len(raw_events)
-            best_fi = min(
-                candidates,
-                key=lambda fi: abs(fi / len(gif_durs_ms) - expected_frac),
-            )
-            gap_frame = best_fi
-
-        if gap_frame is None:
-            seg2_raw_start = seg2_raw_end = None
-            seg1_raw_end = raw_events[-1][0]
-            seg1_gif_start = gif_cum[0]
-            seg1_gif_end = gif_cum[-1]
-        else:
-            seg1_gif_start = gif_cum[0]
-            seg1_gif_end = gif_cum[gap_frame]
-            seg2_gif_start = gif_cum[gap_frame + 1]
-            seg2_gif_end = gif_cum[-1]
-    else:
-        seg1_raw_start = raw_events[0][0]
-        seg1_raw_end = raw_events[-1][0]
-        seg1_gif_start = gif_cum[0]
-        seg1_gif_end = gif_cum[-1]
-        seg2_raw_start = seg2_raw_end = None
-
-    seg1_span = seg1_raw_end - seg1_raw_start
-    seg1_scale = (
-        (seg1_gif_end - seg1_gif_start) / seg1_span if seg1_span else 1.0
-    )
-    if seg2_raw_start is not None:
-        seg2_span = seg2_raw_end - seg2_raw_start
-        seg2_scale = (
-            (seg2_gif_end - seg2_gif_start) / seg2_span if seg2_span else 1.0
-        )
-
-    def raw_to_gif(raw_ts):
-        if seg2_raw_start is None or raw_ts <= seg1_raw_end:
-            return seg1_gif_start + (raw_ts - seg1_raw_start) * seg1_scale
-        elif raw_ts >= seg2_raw_start:
-            return seg2_gif_start + (raw_ts - seg2_raw_start) * seg2_scale
-        else:
-            frac = (raw_ts - seg1_raw_end) / (seg2_raw_start - seg1_raw_end)
-            return seg1_gif_end + frac * (seg2_gif_start - seg1_gif_end)
-
-    return raw_to_gif
-
-
-def _extract_cast_field_starts(cast_path: Path, raw_to_gif) -> dict:
-    """Derive field start timestamps from the .cast key overlay events.
-
-    Traces through the known TUI field sequence by matching the expected
-    typed content (from ReceiptDemoValues defaults) against key events.
-    Applies *raw_to_gif* to convert to GIF time (matching the markers).
-
-    Returns {field_name: gif_timestamp} for each field.
-    """
-    key_events = _extract_key_overlay_events(cast_path)
-    if not key_events:
-        return {}
-
-    def _first_key_after(char: str, after: float) -> float:
-        for ts, k in key_events:
-            if ts > after and k == char:
-                return ts
-        return -1.0
-
-    def _first_enter_after(after: float) -> float:
-        for ts, k in key_events:
-            if ts > after and k == "Enter":
-                return ts
-        return -1.0
-
-    def _first_typed_after(after: float) -> float:
-        for ts, k in key_events:
-            if ts > after and k not in ("Enter", "Right"):
-                return ts
-        return -1.0
-
-    def _gif(raw_ts: float) -> float:
-        return round(raw_to_gif(raw_ts), 2)
-
-    result = {}
-
-    # date: first digit '2' (start of "202501151030")
-    date_start = _first_key_after("2", 10.0)
-    if date_start < 0:
-        return result
-    result["date"] = _gif(date_start)
-
-    # time: Enter after date digits
-    date_enter = _first_enter_after(date_start + 1.0)
-    if date_enter > 0:
-        result["time"] = _gif(date_enter)
-
-    # category: first char 'g' (for "groceries:ekoplaza")
-    cat_start = _first_key_after(
-        "g", date_enter if date_enter > 0 else date_start + 2
-    )
-    if cat_start > 0:
-        result["category"] = _gif(cat_start)
-
-    # bank_account: '0' after category Enter
-    cat_enter = _first_enter_after(cat_start) if cat_start > 0 else -1.0
-    acct_start = _first_key_after("0", cat_enter) if cat_enter > 0 else -1.0
-    if acct_start > 0:
-        result["bank_account"] = _gif(acct_start)
-
-    # currency: '9' after account Enter
-    acct_enter = _first_enter_after(acct_start) if acct_start > 0 else -1.0
-    curr_start = _first_key_after("9", acct_enter) if acct_enter > 0 else -1.0
-    if curr_start > 0:
-        result["currency"] = _gif(curr_start)
-
-    # amount: '4' after currency Enter (for "42.17")
-    curr_enter = _first_enter_after(curr_start) if curr_start > 0 else -1.0
-    amt_start = _first_key_after("4", curr_enter) if curr_enter > 0 else -1.0
-    if amt_start > 0:
-        result["amount"] = _gif(amt_start)
-
-    # change: '0' after amount Enter
-    amt_enter = _first_enter_after(amt_start + 0.5) if amt_start > 0 else -1.0
-    change_start = _first_key_after("0", amt_enter) if amt_enter > 0 else -1.0
-    if change_start > 0:
-        result["change"] = _gif(change_start)
-
-    # shop_name: 'E' (for "Ekoplaza")
-    shop_name_start = _first_key_after("E", 30.0)
-    if shop_name_start > 0:
-        result["shop_name"] = _gif(shop_name_start)
-
-    # Remaining shop fields: first typed char after each Enter
-    prev_ts = shop_name_start
-    for field in [
-        "shop_street",
-        "shop_house_nr",
-        "shop_zipcode",
-        "shop_city",
-        "shop_country",
-    ]:
-        if prev_ts < 0:
-            break
-        enter_ts = _first_enter_after(prev_ts)
-        if enter_ts < 0:
-            break
-        typed_ts = _first_typed_after(enter_ts)
-        if typed_ts < 0:
-            break
-        result[field] = _gif(typed_ts)
-        prev_ts = typed_ts
-
-    # tax: first typed char after subtotal Enter (skip)
-    country_enter = _first_enter_after(prev_ts) if prev_ts > 0 else -1.0
-    subtotal_enter = (
-        _first_enter_after(country_enter) if country_enter > 0 else -1.0
-    )
-    tax_start = (
-        _first_typed_after(subtotal_enter) if subtotal_enter > 0 else -1.0
-    )
-    if tax_start > 0:
-        result["tax"] = _gif(tax_start)
-
-    return result
-
-
-@pytest.fixture(scope="module")
-def cast_ground_truth():
-    """Extract ground-truth field start times from the .cast recording.
-
-    Returns timestamps in GIF time (after raw_to_gif mapping), matching
-    the coordinate system used by the markers JSON.
-    """
-    if not CAST_FILE.exists():
-        pytest.skip(f"Cast file not found: {CAST_FILE}")
-    if not GIF_FILE.exists():
-        pytest.skip(f"GIF file not found: {GIF_FILE}")
-    raw_to_gif = _build_raw_to_gif_mapper(CAST_FILE, GIF_FILE)
-    result = _extract_cast_field_starts(CAST_FILE, raw_to_gif)
-    if not result:
-        pytest.skip("Could not extract field starts from .cast file")
-    return result
-
-
-@pytest.fixture(scope="module")
-def segment_markers():
-    """Load the segment-only markers JSON (not full-path stitched)."""
-    if not SEGMENT_MARKERS_JSON.exists():
-        pytest.skip(f"Segment markers not found: {SEGMENT_MARKERS_JSON}")
-    data = json.loads(SEGMENT_MARKERS_JSON.read_text())
-    return data.get("markers", {})
-
-
-# Maximum allowed drift in seconds between the .cast ground truth
-# and the marker timestamp.  A value > 0.5s is visually noticeable.
-MAX_DRIFT_SECONDS = 0.5
+SCENARIOS = _recorded_scenarios()
 
 
 class TestCastGroundTruth:
-    """Verify marker timestamps match the actual .cast recording content.
+    """The sidecar is a pure function of the cast; typing stays in focus."""
 
-    Extracts ground-truth timestamps by detecting typed content in the
-    .cast key overlay events, applies the same raw→GIF time mapping used
-    by generate.sh, and compares against the markers JSON values.
-    """
-
-    def test_ground_truth_extracted(self, cast_ground_truth):
-        """Sanity check: we extracted at least 10 field timestamps."""
-        assert len(cast_ground_truth) >= 10, (
-            f"Expected >= 10 fields, got {len(cast_ground_truth)}: "
-            f"{sorted(cast_ground_truth.keys())}"
+    @pytest.mark.parametrize(
+        "scenario_id,recording", SCENARIOS, ids=[s[0] for s in SCENARIOS]
+    )
+    def test_sidecar_matches_cast(self, scenario_id, recording):
+        demo = recording["demo_dir"]
+        out = PROJECT_ROOT / "gifs" / demo / "output"
+        cast = PROJECT_ROOT / "gifs" / demo / "recordings" / f"{demo}.cast"
+        gif = out / f"{demo}.gif"
+        sidecar_path = out / f"{demo}_markers.json"
+        if not (cast.exists() and gif.exists()):
+            pytest.skip(f"{scenario_id}: no local recording ({cast.name})")
+        committed = json.loads(sidecar_path.read_text())
+        rebuilt = hp_markers.build_sidecar(
+            cast_path=cast,
+            gif_path=gif,
+            tui_node=recording["tui_node"],
+            idle_limit=IDLE_LIMIT,
+            run_fingerprint=committed.get("run_fingerprint"),
+        )
+        assert rebuilt == committed, (
+            f"{scenario_id}: {sidecar_path.name} is not what the cast says; "
+            "re-run gifs/scripts/record_scenario.sh or markers.py"
         )
 
     @pytest.mark.parametrize(
-        "field_name",
-        [
-            "date",
-            "time",
-            "category",
-            "bank_account",
-            "currency",
-            "amount",
-            "shop_name",
-            "shop_street",
-            "shop_house_nr",
-            "shop_zipcode",
-            "shop_city",
-            "shop_country",
-            "tax",
-        ],
+        "scenario_id,recording", SCENARIOS, ids=[s[0] for s in SCENARIOS]
     )
-    def test_marker_matches_cast_content(
-        self, segment_markers, cast_ground_truth, field_name
+    def test_driver_typed_inside_the_focused_question(
+        self, scenario_id, recording
     ):
-        """Marker timestamp for field must be within MAX_DRIFT of .cast truth."""  # noqa: E501
-        marker_key = f"tui_ekoplaza_card_eur__{field_name}"
-        marker_ts = segment_markers.get(marker_key)
-        cast_ts = cast_ground_truth.get(field_name)
-
-        if marker_ts is None:
-            pytest.skip(f"No marker for {marker_key}")
-        if cast_ts is None:
-            pytest.skip(f"Could not extract .cast timestamp for {field_name}")
-
-        drift = marker_ts - cast_ts
-        assert abs(drift) <= MAX_DRIFT_SECONDS, (
-            f"Field '{field_name}' marker is {drift:+.2f}s off from .cast "
-            f"ground truth (marker={marker_ts:.2f}s, cast={cast_ts:.2f}s, "
-            f"max allowed={MAX_DRIFT_SECONDS}s)"
-        )
-
-    def test_drift_summary(self, segment_markers, cast_ground_truth):
-        """Print a summary of all field drifts for debugging."""
-        drifts = []
-        for field, cast_ts in sorted(
-            cast_ground_truth.items(), key=lambda x: x[1]
-        ):
-            marker_key = f"tui_ekoplaza_card_eur__{field}"
-            marker_ts = segment_markers.get(marker_key)
-            if marker_ts is not None:
-                drift = marker_ts - cast_ts
-                drifts.append((field, cast_ts, marker_ts, drift))
-
-        if not drifts:
-            pytest.skip("No comparable timestamps found")
-
-        max_abs_drift = max(abs(d) for _, _, _, d in drifts)
-        summary = "\n".join(
-            f"  {f:20s}  cast={ct:8.2f}  marker={mt:8.2f}  drift={d:+.2f}s"
-            f"{'  <<<' if abs(d) > MAX_DRIFT_SECONDS else ''}"
-            for f, ct, mt, d in drifts
-        )
-
-        assert max_abs_drift <= MAX_DRIFT_SECONDS, (
-            f"Timing drift exceeds {MAX_DRIFT_SECONDS}s threshold.\n"
-            f"Max drift: {max_abs_drift:.2f}s\n\n"
-            f"{'field':20s}  {'cast':>8s}  {'marker':>8s}  {'drift':>8s}\n"
-            f"{summary}"
+        demo = recording["demo_dir"]
+        cast = PROJECT_ROOT / "gifs" / demo / "recordings" / f"{demo}.cast"
+        if not cast.exists():
+            pytest.skip(f"{scenario_id}: no local recording ({cast.name})")
+        _, events = hp_markers.parse_cast(cast_path=cast)
+        checked = hp_markers.check_typing_within_focus(events=events)
+        assert checked > 0, (
+            f"{scenario_id}: the cast carries no driver typing markers; "
+            "record with the marker-driven driver"
         )

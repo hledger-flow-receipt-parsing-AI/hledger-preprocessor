@@ -1,0 +1,16 @@
+{
+  "frame_duration_ms": 40,
+  "markers": {
+    "acct_btc_wallet": 39.72,
+    "acct_eur_wallet": 23.72,
+    "acct_gbp_wallet": 31.72,
+    "acct_gold_wallet": 47.68,
+    "acct_silver_wallet": 55.72,
+    "acct_triodos_csv": 0.0,
+    "catcfg_default": 94.36,
+    "dirp_default": 63.84,
+    "fnames_default": 79.64,
+    "malgo_default": 97.0
+  },
+  "total_duration": 103.6
+}
