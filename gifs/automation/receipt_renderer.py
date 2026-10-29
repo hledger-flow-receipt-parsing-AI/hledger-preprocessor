@@ -193,10 +193,11 @@ def view_from_manifest(*, manifest) -> ReceiptView:
     )
     total = paid - refunded
     view.items = [
+        # The category question is about what was bought: the item text.
         Line(
             _pretty_category(str(script.get("category", ""))),
             _money(currency, paid),
-            field="category",
+            left_field="category",
         )
     ]
     if returns:
