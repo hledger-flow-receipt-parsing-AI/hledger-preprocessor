@@ -8,9 +8,10 @@ One real end-to-end run on invented data only:
   3. ``hledger_preprocessor --train`` trains hledger-ai's models on them
      (real OCR, real training);
   4. the real ``--tui-label-receipts`` TUI is driven over a PTY: every
-     question must show the right suggestion, and the receipt is labelled by
-     accepting the first suggestion with Alt+a (Alt+b, Alt+c, ... would take
-     the next ones) and once with Alt+u, which also takes the first.
+     question must show the right suggestion in its AI panel and start with
+     it filled in, so the receipt is labelled with Enter alone (a wrong
+     guess would be typed over; Alt+a, Alt+b, ... take the n-th suggestion
+     and Alt+u the first).
 
 The suggestion engine lives in hledger-ai and the widgets in
 tui-image-labeller; this test is here because the scenario harness is.
@@ -19,6 +20,7 @@ The home directory is replaced, so nothing touches the real ``~/.hledger-ai``.
 
 import copy
 import importlib.util
+import io
 import json
 import os
 import re
@@ -54,8 +56,7 @@ pytestmark = [
 ]
 
 FOCUS = re.compile(rb"\x1b\]9999;hp-focus=([A-Za-z0-9_]+)\x07")
-ALT_A = "\x1ba"  # the first suggestion; Alt+b the second, ...
-ALT_U = "\x1bu"  # the first suggestion too
+ENTER = "\r"  # accepts what is filled in: the best suggestion
 EKOPLAZA = "Ekoplaza: Groenerstraat, 89, 7898BA, Timboektoe, Belgie"
 
 
@@ -76,13 +77,16 @@ def _seed_labelled_receipts(*, root: Path, count: int) -> None:
         moment = f"2025-01-{day:02d}T{hour:02d}:{minute:02d}:00"
         paid = round(11.35 + 3.17 * index, 2)
         transaction = label["net_bought_items"]["account_transactions"][0]
-        if index % 3 == 2:  # a cash payment at another shop
+        if index % 2 == 1:  # a bike repair at another shop
             label["receipt_category"] = "repairs:bike"
             label["net_bought_items"]["description"] = "repairs:bike"
             label["shop_identifier"]["name"] = "Fietsenmaker Jansen"
             label["shop_identifier"]["address"].update(
                 {"street": "Spaakweg", "house_nr": "4", "zipcode": "1234AB"}
             )
+        # Cash at either shop: the shop must not give the payment away, so
+        # the account can only be told from the receipt's payment lines.
+        if index % 3 == 2:
             transaction["account"].update(
                 {"bank": "wallet", "account_type": "physical"}
             )
@@ -120,8 +124,14 @@ class Tui:
         self.child = pexpect.spawn(
             "bash", ["-c", command], env=env, dimensions=(50, 120), timeout=90
         )
+        self.output = io.BytesIO()  # everything the TUI wrote
+        self.child.logfile_read = self.output
         self.screen = pyte.Screen(120, 50)
         self.stream = pyte.ByteStream(self.screen)
+
+    def screen_switches(self) -> int:
+        """How often the TUI took over the terminal (alternate screen)."""
+        return self.output.getvalue().count(b"\x1b[?1049h")
 
     def _feed_consumed(self) -> None:
         for chunk in (self.child.before, self.child.after):
@@ -166,6 +176,14 @@ class Tui:
 
     def close(self) -> None:
         self.child.close(force=True)
+
+
+def _questions(screen: str) -> str:
+    """The question area of the screen: every row left of the side panel
+    (which starts at the column of its "Navigation" header)."""
+    rows = screen.splitlines()
+    column = min(row.index("Navigation") for row in rows if "Navigation" in row)
+    return "\n".join(row[:column] for row in rows)
 
 
 def _suggested(screen: str) -> List[str]:
@@ -249,11 +267,11 @@ def test_trained_models_fill_the_real_labelling_tui(tmp_path: Path) -> None:
         screen = tui.wait_focus("date")
         seen["date"] = _suggested(screen)
         # The date field starts at the suggested date, not at today.
-        assert "2025-01-15 10:30" in screen.split("AI suggestions")[0]
-        tui.send("\r")
+        assert "2025-01-15 10:30" in _questions(screen)
+        tui.send(ENTER)
 
         tui.wait_focus("is_withdrawal")
-        tui.send("n")
+        tui.send(ENTER)  # "n" is filled in
 
         for question_id in (
             "category",
@@ -267,7 +285,11 @@ def test_trained_models_fill_the_real_labelling_tui(tmp_path: Path) -> None:
             # Confidence and source are in the AI panel only, not behind
             # the choices of the lists.
             assert "ST-" not in screen, screen
-            tui.send(ALT_A)  # accept the best suggestion
+            tui.send(ENTER)  # the best suggestion is already filled in
+
+        # The typed fields show their guess before anything is pressed.
+        assert "groceries:ekoplaza" in _questions(screen)
+        assert "42.17" in _questions(screen)
 
         tui.wait_focus("add_another")
         tui.send("n")
@@ -275,19 +297,26 @@ def test_trained_models_fill_the_real_labelling_tui(tmp_path: Path) -> None:
         seen["address_selector"] = _suggested(
             tui.wait_focus("address_selector")
         )
-        tui.send(ALT_A)
+        tui.send(ENTER)
 
         tui.wait_focus("subtotal")
-        tui.send("\r")  # optional, nothing printed to learn from
+        tui.send(ENTER)  # optional, nothing printed to learn from
 
-        seen["total_tax"] = _suggested(tui.wait_focus("total_tax"))
-        tui.send(ALT_U)
+        screen = tui.wait_focus("total_tax")
+        seen["total_tax"] = _suggested(screen)
+        assert "7.35" in _questions(screen)
+        tui.send(ENTER)
 
         tui.wait_focus("done")
-        tui.send("\r")
+        tui.send(ENTER)
         tui.child.expect("Saved manual label", timeout=60)
     finally:
         tui.close()
+
+    # Reconfigurations (withdrawal, category, account, address) rebuild the
+    # questionnaire; the TUI must stay on screen through them, not flash the
+    # shell in between.
+    assert tui.screen_switches() == 1
 
     def best(question_id: str) -> str:
         first = seen[question_id][0]
