@@ -9,8 +9,8 @@ One real end-to-end run on invented data only:
      (real OCR, real training);
   4. the real ``--tui-label-receipts`` TUI is driven over a PTY: every
      question must show the right suggestion, and the receipt is labelled by
-     accepting suggestions with Alt+u and Alt+0 (Alt+<n> takes suggestion n,
-     counted from 0).
+     accepting the first suggestion with Alt+a (Alt+b, Alt+c, ... would take
+     the next ones) and once with Alt+u, which also takes the first.
 
 The suggestion engine lives in hledger-ai and the widgets in
 tui-image-labeller; this test is here because the scenario harness is.
@@ -54,8 +54,8 @@ pytestmark = [
 ]
 
 FOCUS = re.compile(rb"\x1b\]9999;hp-focus=([A-Za-z0-9_]+)\x07")
-ALT_U = "\x1bu"
-ALT_0 = "\x1b0"  # the first suggestion; Alt+1 the second, ...
+ALT_A = "\x1ba"  # the first suggestion; Alt+b the second, ...
+ALT_U = "\x1bu"  # the first suggestion too
 EKOPLAZA = "Ekoplaza: Groenerstraat, 89, 7898BA, Timboektoe, Belgie"
 
 
@@ -255,19 +255,19 @@ def test_trained_models_fill_the_real_labelling_tui(tmp_path: Path) -> None:
         tui.wait_focus("is_withdrawal")
         tui.send("n")
 
-        for question_id, key in (
-            ("category", ALT_U),
-            ("bank_account", ALT_0),
-            ("currency", ALT_0),
-            ("amount", ALT_U),
-            ("change", ALT_0),
+        for question_id in (
+            "category",
+            "bank_account",
+            "currency",
+            "amount",
+            "change",
         ):
             screen = tui.wait_focus(question_id)
             seen[question_id] = _suggested(screen)
             # Confidence and source are in the AI panel only, not behind
             # the choices of the lists.
             assert "ST-" not in screen, screen
-            tui.send(key)  # accept the best suggestion
+            tui.send(ALT_A)  # accept the best suggestion
 
         tui.wait_focus("add_another")
         tui.send("n")
@@ -275,7 +275,7 @@ def test_trained_models_fill_the_real_labelling_tui(tmp_path: Path) -> None:
         seen["address_selector"] = _suggested(
             tui.wait_focus("address_selector")
         )
-        tui.send(ALT_U)
+        tui.send(ALT_A)
 
         tui.wait_focus("subtotal")
         tui.send("\r")  # optional, nothing printed to learn from
@@ -291,18 +291,19 @@ def test_trained_models_fill_the_real_labelling_tui(tmp_path: Path) -> None:
 
     def best(question_id: str) -> str:
         first = seen[question_id][0]
-        assert first.startswith("Alt+0  "), first
-        return re.sub(r" \(\d+%\)$", "", first[len("Alt+0  ") :])
+        assert first.startswith("Alt+a  "), first
+        return re.sub(r" \(\d+%\)$", "", first[len("Alt+a  ") :])
 
     assert best("date") == "2025-01-15 10:30"
     assert best("category") == "groceries:ekoplaza"
     assert best("bank_account").endswith(": at:triodos:checking")
     assert best("currency").endswith(": EUR")
     assert best("amount") == "42.17"
+    assert seen["amount"][1].startswith("Alt+b  "), seen["amount"]
     assert best("change") == "0.00"
     # The narrow side panel wraps the long address over two lines.
     assert " ".join(seen["address_selector"]).startswith(
-        f"Alt+0  1: {EKOPLAZA} ("
+        f"Alt+a  1: {EKOPLAZA} ("
     )
     assert best("total_tax") == "7.35"
     assert all(
