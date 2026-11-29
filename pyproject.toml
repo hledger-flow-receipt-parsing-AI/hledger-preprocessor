@@ -16,6 +16,8 @@ dependencies = [
     "typeguard>=2.13.3",
     "pyyaml>=6.0",
     "pandas>=1.5",
+    # Backups: passphrase encryption in the age format (--backup, --restore).
+    "pyrage>=1.2",
 ]
 
 [project.optional-dependencies]

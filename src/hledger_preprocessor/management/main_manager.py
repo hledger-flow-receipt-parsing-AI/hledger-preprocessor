@@ -319,6 +319,14 @@ def manage_creating_receipt_img_labels_with_tui(
         )
     )
 
+    # After a restore the photos are placeholders until --relink-images
+    # has found them: a receipt without a label waits for its photo.
+    from hledger_preprocessor.backup.photos import without_waiting_photos
+
+    raw_receipt_img_filepaths, waiting_photos = without_waiting_photos(
+        config=config, raw_paths=raw_receipt_img_filepaths
+    )
+
     # One window for rotating and cropping, so it keeps its place and focus
     # from the first image to the last.
     with receipt_window_session():
@@ -393,6 +401,13 @@ def manage_creating_receipt_img_labels_with_tui(
                 config=config,
                 image_paths=raw_receipt_img_filepaths,
             )
+
+    # The saved grouping still lists the photos that wait.
+    image_groups = [
+        group
+        for group in image_groups
+        if not any(path in waiting_photos for path in group)
+    ]
 
     receipt_per_raw_img_filepath: Dict[str, Receipt] = (
         manually_make_receipt_labels(

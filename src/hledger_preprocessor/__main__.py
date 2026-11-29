@@ -78,6 +78,18 @@ def main() -> None:
     args: Namespace = parser.parse_args()
     assert_args_are_valid(args=args)
 
+    # Backups read and write the files of the finance root, not a loaded
+    # Config: --restore runs before there is a root to load one from.
+    if any(
+        getattr(args, flag, None)
+        for flag in ("backup", "list_backups", "restore", "relink_images")
+    ):
+        from hledger_preprocessor.backup.commands import (
+            run as run_backup_command,
+        )
+
+        sys.exit(run_backup_command(args=args) or 0)
+
     # --run-pipeline: full pipeline (replaces start.sh).
     if args.run_pipeline:
         if not args.config:
@@ -256,7 +268,9 @@ def main() -> None:
         # Receipt suggestion models of hledger-ai (its requirements TR-2 and
         # TR-3): the one command lives here, the work in hledger-ai.
         from hledger_preprocessor.ai_training import train_receipt_models
+        from hledger_preprocessor.backup.photos import warn_before_training
 
+        warn_before_training(config_path=args.config)
         exit_code = train_receipt_models(
             config=config, names=args.train, force=args.force_retrain
         )
@@ -373,6 +387,13 @@ def main() -> None:
         )
         from hledger_receipt_processing.receipts_to_objects.edit_images.receipt_window import (  # noqa: E501
             receipt_window_session,
+        )
+
+        from hledger_preprocessor.backup.photos import without_waiting_photos
+
+        # Placeholders of a restored backup wait for --relink-images.
+        raw_imgs, _waiting = without_waiting_photos(
+            config=config, raw_paths=raw_imgs
         )
 
         # One window for both steps: it keeps its place and focus.
