@@ -122,6 +122,23 @@ def main() -> None:
         pre_processed_output_dir=args.pre_processed_output_dir,
     )
 
+    # --- Tags, events and followable for what is labelled already ---
+    # (The console command with only --tag-backlog never comes here: it
+    # starts through tag_backlog_start, without loading this module.)
+    if args.tag_backlog and not args.categorise_transactions:
+        from hledger_preprocessor.categorisation.tag_backlog_start import (
+            run as run_tag_backlog,
+        )
+
+        sys.exit(
+            run_tag_backlog(
+                config_path=args.config,
+                root=config.dir_paths.get_path(
+                    "root_finance_path", absolute=True
+                ),
+            )
+        )
+
     # Fail before any work if the rotate/crop/grouping windows cannot open.
     if args.tui_label_receipts or args.group_receipts:
         _exit_if_receipt_image_windows_cannot_open(
@@ -251,7 +268,16 @@ def main() -> None:
             )
 
     if args.edit_receipt:
-        edit_receipt(config=config, labelled_receipts=labelled_receipts)
+        edit_receipt(
+            config=config,
+            labelled_receipts=labelled_receipts,
+            # --edit-receipt PHOTO: that receipt, no list to choose from.
+            photo=(
+                args.edit_receipt
+                if isinstance(args.edit_receipt, str)
+                else None
+            ),
+        )
 
     if args.new_setup:
         manage_creating_new_setup(

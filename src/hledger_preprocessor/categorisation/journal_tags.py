@@ -17,11 +17,21 @@ classify_transactions.)
 
 from __future__ import annotations
 
+import os
 from collections import Counter, defaultdict
 from datetime import date
 from typing import Any, Iterable, Tuple
 
-from hledger_core.tagging import journal_comment, stated_traceability
+from hledger_core.tagging import (
+    journal_comment,
+    stated_traceability,
+    user_tags,
+)
+from hledger_core.transaction_tags import (
+    RowTags,
+    TransactionTagStore,
+    transaction_tags_file_path,
+)
 from typeguard import typechecked
 
 PaymentKey = Tuple[str, date, float]
@@ -69,15 +79,45 @@ def paid_by_card_and_cash(*, receipt: Any, csv_accounts: set[str]) -> bool:
 
 
 @typechecked
-def receipt_journal_comment(*, receipt: Any, csv_accounts: set[str]) -> str:
-    """The journal comment for the transactions of *receipt*."""
+def receipt_journal_comment(
+    *,
+    receipt: Any,
+    csv_accounts: set[str],
+    row_tags: RowTags | None = None,
+) -> str:
+    """The journal comment for the transactions of *receipt* (None: a bank
+    row without one).  What the user said about the bank row itself
+    (transaction_tags.yaml, *row_tags*) is added: its tags too, its
+    traceability first."""
     tags: list[str] = list(getattr(receipt, "tags", None) or [])
     traceable = stated_traceability(tags=tags)
-    if traceable is None and paid_by_card_and_cash(
-        receipt=receipt, csv_accounts=csv_accounts
+    if (
+        receipt is not None
+        and traceable is None
+        and paid_by_card_and_cash(receipt=receipt, csv_accounts=csv_accounts)
     ):
         traceable = True
+    if row_tags is not None:
+        tags = user_tags(tags=tags)
+        tags += [tag for tag in row_tags.tags if tag not in tags]
+        if row_tags.traceable is not None:
+            traceable = row_tags.traceable
     return journal_comment(tags=tags, traceable=traceable)
+
+
+@typechecked
+def load_row_tags(*, config: Any) -> TransactionTagStore | None:
+    """transaction_tags.yaml of the finance root (None: there is none)."""
+    try:
+        root = config.dir_paths.get_path("root_finance_path", absolute=True)
+    except Exception:  # a config without a finance root (tests, demos)
+        return None
+    if not isinstance(root, str):
+        return None
+    path = transaction_tags_file_path(root_finance_path=root)
+    if not os.path.isfile(path):
+        return None
+    return TransactionTagStore.load(path=path)
 
 
 @typechecked

@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 
+from hledger_core.transaction_tags import TransactionTagStore, row_ids
 from typeguard import typechecked
 
 from hledger_preprocessor.categorisation.Categories import CategoryNamespace
@@ -58,13 +59,21 @@ def classify_transactions(
     category_namespace: CategoryNamespace,
     parent_receipt: Optional["Receipt"] = None,
     category_overrides: Optional[Dict[str, str]] = None,
+    # Tags the user gave bank rows (--tag-backlog, transaction_tags.yaml).
+    row_tags: Optional[TransactionTagStore] = None,
 ) -> List[ProcessedTransaction]:
     processed_txns: List[ProcessedTransaction] = []
+    csv_rows = [t for t in transactions if isinstance(t, GenericCsvTransaction)]
     # Receipts that paid by card: their statement row, by account, day and
     # amount (the stored link to the row is lost when labels are read).
-    receipt_links = ReceiptLinks(
-        receipts=labelled_receipts,
-        rows=[t for t in transactions if isinstance(t, GenericCsvTransaction)],
+    receipt_links = ReceiptLinks(receipts=labelled_receipts, rows=csv_rows)
+    row_id_of: Dict[int, str] = (
+        {
+            id(row): row_id
+            for row, row_id in zip(csv_rows, row_ids(transactions=csv_rows))
+        }
+        if row_tags is not None
+        else {}
     )
     csv_accounts = (
         csv_account_names(config=getattr(labelled_receipts[0], "config", None))
@@ -77,6 +86,11 @@ def classify_transactions(
         txn_parent_receipt = parent_receipt
         # The receipt whose tags the transaction carries into the journal.
         tags_receipt: Optional[Receipt] = parent_receipt
+        said_about_row = (
+            row_tags.row(row_id=row_id_of[id(txn)])
+            if row_tags is not None and id(txn) in row_id_of
+            else None
+        )
 
         if isinstance(txn, AccountTransaction):
             matching_receipt: Receipt = get_receipt_that_contain_asset_txn(
@@ -112,9 +126,11 @@ def classify_transactions(
             category_overrides=category_overrides,
             tags_comment=(
                 receipt_journal_comment(
-                    receipt=tags_receipt, csv_accounts=csv_accounts
+                    receipt=tags_receipt,
+                    csv_accounts=csv_accounts,
+                    row_tags=said_about_row,
                 )
-                if tags_receipt is not None
+                if tags_receipt is not None or said_about_row is not None
                 else ""
             ),
         )

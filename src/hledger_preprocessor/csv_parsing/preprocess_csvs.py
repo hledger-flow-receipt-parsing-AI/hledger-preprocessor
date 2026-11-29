@@ -6,6 +6,7 @@ from typeguard import typechecked
 from hledger_preprocessor.categorisation.categoriser import (
     classify_transactions,
 )
+from hledger_preprocessor.categorisation.journal_tags import load_row_tags
 from hledger_preprocessor.config.AccountConfig import AccountConfig
 from hledger_preprocessor.config.load_config import (
     Config,
@@ -74,6 +75,9 @@ def pre_process_csvs(
             " ) cannot be None, but it is"
         )
 
+    # Tags the user gave bank rows (--tag-backlog).
+    row_tags = load_row_tags(config=config)
+
     # Output the pre-processed .csv files per year.
     for year, transactions in transactions_per_year.items():
         output_filepath: str = generate_bank_csv_output_path(
@@ -98,6 +102,7 @@ def pre_process_csvs(
                 rule_based_models_tnx_classification=rule_based_models_tnx_classification,  # noqa: E501
                 category_namespace=config.category_namespace,
                 category_overrides=category_overrides,
+                row_tags=row_tags,
             )
         )
         print(

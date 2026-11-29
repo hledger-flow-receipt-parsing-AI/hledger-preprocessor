@@ -36,13 +36,38 @@ from hledger_preprocessor.TransactionObjects.Receipt import Receipt
 
 
 @typechecked
-def edit_receipt(*, config: Config, labelled_receipts: List[Receipt]) -> None:
+def receipt_of_photo(*, receipts: List[Any], photo: str) -> Any:
+    """The labelled receipt that *photo* is a photo of."""
+    wanted = os.path.abspath(photo)
+    for receipt in receipts:
+        photos = [receipt.raw_img_filepath] + list(
+            getattr(receipt, "raw_img_filepaths", None) or []
+        )
+        if wanted in (os.path.abspath(path) for path in photos if path):
+            return receipt
+    raise SystemExit(f"No labelled receipt has the photo {photo}")
+
+
+@typechecked
+def edit_receipt(
+    *,
+    config: Config,
+    labelled_receipts: List[Receipt],
+    photo: Optional[str] = None,
+) -> None:
+    """Edit a labelled receipt: the one of *photo*, else the one chosen
+    from the list."""
 
     # List receipts that can be found.
     labelled_receipts: List[Receipt] = load_receipts_from_dir(config=config)
 
-    # Show TUI that lists the receipt date, total amounts and raw_img_filepath and let user go through the list.  # noqa: E501
-    selected_receipt: Receipt = tui_select_receipt(receipts=labelled_receipts)
+    if photo is not None:
+        selected_receipt: Receipt = receipt_of_photo(
+            receipts=labelled_receipts, photo=photo
+        )
+    else:
+        # Show TUI that lists the receipt date, total amounts and raw_img_filepath and let user go through the list.  # noqa: E501
+        selected_receipt = tui_select_receipt(receipts=labelled_receipts)
 
     # If user presses enter, that receipt is loaded by calling:
     cropped_receipt_img_filepath: str = raw_receipt_img_filepath_to_cropped(
