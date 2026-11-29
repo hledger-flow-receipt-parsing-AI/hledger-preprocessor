@@ -117,11 +117,13 @@ def test_one_rule_from_the_terminal(temp_finance_root, tmp_path: Path) -> None:
 def test_the_red_banner_and_an_and_condition_in_a_real_terminal(
     temp_finance_root, tmp_path: Path
 ) -> None:
-    """↓ goes into the rows, → puts one in group 2 and ← back.  A rule
-    that reaches into a row another rule covers gets the red
-    NOT ONE-HOT banner with both ways out; Alt+g asks a category for the
-    other rule's rows (Esc stops asking); an ``and`` condition (Alt+i)
-    narrows the rule back to one-hot.  Esc quits without saving."""
+    """↓ goes into the rows; ← from the value reaches the op and its
+    dropdown.  A rule that reaches into a row another rule covers gets the
+    red NOT ONE-HOT banner with both ways out (and Alt+w in the bottom
+    bar); Alt+g asks a category for the other rule's rows (Esc stops
+    asking); an ``and`` condition (+ at the end of the line) narrows the
+    rule back to one-hot, and Alt+u takes that typing back.  Esc quits
+    without saving."""
     pyte = pytest.importorskip("pyte")
     root = _root(temp_finance_root, tmp_path)
     before = (root / "categorisation_rules.yaml").read_text()
@@ -155,15 +157,16 @@ def test_the_red_banner_and_an_and_condition_in_a_real_terminal(
         raise AssertionError(f"{text!r} not on screen:\n" + shown)
 
     try:
-        wait_for("Takes 2 uncategorised row(s)", timeout=60)
+        shown = wait_for("Takes 2 uncategorised row(s)", timeout=60)
+        assert "Alt+w" not in shown  # no conflict: not in the bottom bar
         child.send("\x1b[B")  # ↓: from the category into the rows
-        child.send("\x1b[C")  # →: the first row to group 2
-        shown = wait_for("Moved to group 2 of 2")
-        assert "Takes 1 uncategorised row(s), group 1 of 2" in shown
-        child.send("\x1b[D")  # ←: back, one group again
-        wait_for("All rows are in one group again.")
         child.send("\x1b[Z")  # Shift+Tab: from the rows to the category
         child.send("\x1b[Z")  # Shift+Tab: to the rule
+        child.send("\x1b[H")  # Home, then ←: onto the op, its dropdown
+        child.send("\x1b[D")
+        wait_for("starts_with")
+        child.send("\r")  # Enter: back to the value
+        child.send("\x1b[F")  # End
         wait_for("Rule:     expense where")
         child.send("\x7f" * len("Voorbeeld Winkel") + "e")
         shown = wait_for("NOT ONE-HOT")
@@ -171,18 +174,115 @@ def test_the_red_banner_and_an_and_condition_in_a_real_terminal(
         assert "Other rule #1 expense where text contains 'ekoplaza'" in shown
         assert "Alt+w: the white rows" in shown
         assert "Alt+y: the white-yellow rows" in shown
+        # Now in the bottom bar too (which may wrap on a narrow terminal).
+        assert "Alt+w this rule wins" in " ".join(shown.split())
         assert "this rule: payee 'Ekoplaza' contains 'e'" in shown
         child.send("\x1bg")  # Alt+g: another category for rule #1's rows
         wait_for("Category for #1")
         child.send("\x1b")  # Esc stops asking
         wait_for("Alt+g: give the rows of #1")
-        child.send("\x1bi")  # Alt+i: an 'and' condition
+        child.send("\x1b[C")  # →: past the end of the value; − is grey
+        child.send("\r")  # Enter on +: an 'and' condition
         wait_for("and ‹text› ‹contains›")
         child.send("pas")
         shown = wait_for("✓ one-hot")
         assert "NOT ONE-HOT" not in shown
+        child.send("\x1bu")  # Alt+u: the typing is taken back
+        shown = wait_for("Undone: typing in the rule")
+        assert "NOT ONE-HOT" in shown
         child.send("\x1b")  # Esc quits
         child.expect(pexpect.EOF, timeout=30)
     finally:
         child.close()
     assert (root / "categorisation_rules.yaml").read_text() == before
+
+
+def test_a_category_one_letter_off_and_collapsing_spellings(
+    temp_finance_root, tmp_path: Path
+) -> None:
+    """A second spelling of groceries in categories.yaml (grocries).  Typing
+    grocries:supermarket shows the existing groceries:supermarket one letter
+    off and asks to collapse the two spellings; Enter names it in the
+    status; Alt+m lists them, Enter collapses into groceries (its
+    sub-category comes along, the field follows).  In Alt+n's tree a
+    category being added is highlighted where it will be.  Enter saves."""
+    pyte = pytest.importorskip("pyte")
+    root = _root(temp_finance_root, tmp_path)
+    categories = yaml.safe_load((root / "categories.yaml").read_text())
+    categories["grocries"] = {"winkel": {}}
+    (root / "categories.yaml").write_text(yaml.safe_dump(categories))
+    command = (
+        f"cd {root} && {sys.executable} -m hledger_preprocessor"
+        " --config config.yaml --categorise-transactions"
+    )
+    child = pexpect.spawn(
+        "bash",
+        ["-c", command],
+        env=_env(tmp_path),
+        dimensions=(40, 160),
+        timeout=60,
+    )
+    screen = pyte.Screen(160, 40)
+    stream = pyte.ByteStream(screen)
+
+    def wait_for(text: str, timeout: float = 30) -> str:
+        import time
+
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                stream.feed(child.read_nonblocking(65536, timeout=0.5))
+            except pexpect.TIMEOUT:
+                pass
+            shown = "\n".join(screen.display)
+            if text in shown:
+                return shown
+        raise AssertionError(f"{text!r} not on screen:\n" + shown)
+
+    try:
+        wait_for("Takes 2 uncategorised row(s)", timeout=60)
+        child.send("grocries:supermarket")
+        shown = wait_for("one letter off what you typed: grocries")
+        assert "  groceries:supermarket   one letter off" in shown
+        assert "Both groceries and grocries exist, one letter apart." in shown
+        assert "Alt+m collapse spellings" in shown
+        child.send("\r")
+        shown = wait_for("Unknown category 'grocries:supermarket'")
+        assert "it exists: groceries:supermarket (↓ fills it in)" in shown
+        child.send("\x1bm")  # Alt+m
+        shown = wait_for("Pick the one that stays")
+        # Most used first: the demo rules give groceries rows.
+        assert re.search(r" ▸ groceries   \d+ rule\(s\), \d+ row\(s\)", shown)
+        assert "   grocries    no rule" in shown
+        child.send("\r")
+        shown = wait_for("Collapsed grocries into groceries")
+        assert "Category: groceries:supermarket" in shown
+        assert "Collapse into 1 option?" not in shown
+        child.send("\x1bn")  # Alt+n: the tree, on groceries:supermarket
+        wait_for("n new child here")
+        child.send("nklok")  # n: add under supermarket, then the name
+        shown = wait_for("Enter create   Esc stop adding")
+        assert "Add under" not in shown
+        lines = shown.splitlines()
+        at = next(i for i, line in enumerate(lines) if line.strip() == "klok")
+        column = lines[at].index("klok")
+        assert screen.buffer[at][column].bg != "default"  # highlighted
+        winkel = next(i for i, line in enumerate(lines) if "winkel" in line)
+        assert (
+            screen.buffer[winkel][lines[winkel].index("winkel")].bg == "default"
+        )
+        child.send("\x1b")  # Esc: stop adding
+        wait_for("n new child here")
+        child.send("\x1b")  # Esc: back to the rule
+        wait_for("Category: groceries:supermarket")
+        child.send("\r")  # saves the rule: the last group, the screen ends
+        child.expect(pexpect.EOF, timeout=30)
+    finally:
+        child.close()
+    on_disk = yaml.safe_load((root / "categories.yaml").read_text())
+    assert "grocries" not in on_disk
+    assert on_disk["groceries"]["winkel"] == {}
+    assert "klok" not in on_disk["groceries"]["supermarket"]
+    rules = yaml.safe_load((root / "categorisation_rules.yaml").read_text())
+    added = [r for r in rules["rules"] if r["source"] == "tui"]
+    assert [r["target"] for r in added] == ["groceries:supermarket"]

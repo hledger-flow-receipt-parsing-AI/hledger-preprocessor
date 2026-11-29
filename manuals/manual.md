@@ -212,43 +212,66 @@ Uncategorised rows are grouped by payee (else description, else counter
 account), largest group first. The groups come from the rows themselves,
 not from the AI: the AI only proposes the category. For each group the
 screen shows the rule being made as a sentence, one line per condition
-(`Rule: expense where ‹payee› ‹contains› Shop`, then `and ‹amount› ‹equals› 9.99`), the category field under it (with the category tree behind
+(`Rule: expense where ‹payee› ‹contains› Shop  −  +`, then
+`and ‹amount› ‹equals› 9.99  −  +`), the category field under it (with the category tree behind
 Alt+n), the AI suggestions of the `csv-linear` model when one is trained,
 the uncategorised rows the rule takes, and whether it is one-hot.
 
-| Key             | Action                                                                     |
-| --------------- | -------------------------------------------------------------------------- |
-| Enter           | Save the rule (the file is written at once) and show the next;             |
-|                 | on a condition line: go to the category                                    |
-| Tab             | Complete the category: the common start of the matches, else               |
-|                 | the highlighted (or first) match (`groceries:s` → `groceries:supermarket`) |
-| Shift+Tab       | Switch between the rule and the category                                   |
-| ↑ / ↓           | In the rule: move between the condition lines; in the category:            |
-|                 | highlight a match (Enter takes it), else ↓ goes into the rows;             |
-|                 | in the rows: go through them (looping); Shift+Tab: back to the category    |
-| → / ←           | In the rows: put the row in the next / previous group (indented,           |
-|                 | one colour per group); group 1 is saved first, then group 2, …             |
-| Alt+f / Alt+o   | Change the field / the op of the condition line the cursor is on           |
-| Alt+i           | Add an `and` condition under the line the cursor is on                     |
-| Alt+r           | Remove the condition line the cursor is on (one always stays)              |
-| Alt+a, Alt+b, … | Take the 1st, 2nd, … AI suggestion and save                                |
-| Alt+n           | Category tree: pick or create a category                                   |
-| Alt+x           | Split the group: by a word only some rows share, again: one part           |
-|                 | per transaction, again: the whole group                                    |
-| Alt+s           | Skip this group (it comes back at the end)                                 |
-| Alt+w           | This rule wins: the conflicting rules get an `unless`                      |
-| Alt+y           | This rule yields: it gets an `unless` per conflicting rule                 |
-| Alt+g           | Another category for the other rule's rows (when this rule overlaps it);   |
-|                 | Enter saves, Esc stops, Alt+g again: the next other rule                   |
-| Alt+p           | Previous group                                                             |
-| Esc             | Quit                                                                       |
+| Key              | Action                                                                   |
+| ---------------- | ------------------------------------------------------------------------ |
+| Enter            | Save the rule (the file is written at once) and show the next;           |
+|                  | on a condition's value: go to the category                               |
+| ← / →            | On a condition line: from the value to its op (‹contains›) and its       |
+|                  | field (‹payee›), or past the value's end to its `−` and `+`              |
+| ↑ / ↓            | On a field or op: pick another from the dropdown under the line (Enter:  |
+|                  | back to the value); elsewhere in the rule: move between the lines        |
+| Enter on − / +   | Remove this condition / add an `and` condition under it (`−` is grey on  |
+|                  | the rule's only line)                                                    |
+| Tab              | Complete the category: the common start of the matches, else             |
+|                  | the first match (`groceries:s` → `groceries:supermarket`)                |
+| ↓ / ↑ (category) | Fill in the next / previous choice: the AI suggestions before anything   |
+|                  | is typed (↓ ↓ gives the second), else the matching categories; typing    |
+|                  | goes on from it; after the last choice ↓ goes into the rows              |
+| Ctrl+Delete      | In the category: cut up to and including the next `:` (also Alt+d, as    |
+|                  | VS Code's terminal sends it)                                             |
+| ↓ / ↑ (rows)     | Go through the rows (looping); Shift+Tab: back to the category           |
+| Shift+Tab        | Switch between the rule and the category                                 |
+| Alt+n            | Category tree: pick or create a category                                 |
+| Alt+s            | Skip this group (it comes back at the end)                               |
+| Alt+p            | Previous group                                                           |
+| Alt+u            | Undo the last change, again for the one before: a saved rule (it leaves  |
+|                  | the rules file and comes back on its group, as it was saved), Alt+g,     |
+|                  | Alt+s / Alt+p, a condition added or removed, a pick, what was typed (one |
+|                  | step per burst). Never past an Alt+m collapse of spellings               |
+| Esc              | Quit                                                                     |
 
-A group whose rows need different categories (a payment provider that
-collects for several shops) is split by hand: → puts a row in group 2, → again
-in group 3 (only while group 2 keeps other rows), ← back. Each group gets a
-rule that picks out exactly its rows: groups 2, 3, … `and text contains <word>` with a word only their rows have (else each row's own words), group 1
-an `unless` per other group. Enter saves group 1, then group 2 comes up with
-its own rule, and so on; once a group is saved the groups stay as they are.
+With a conflict only (the bottom bar shows them then):
+
+| Key   | Action                                                              |
+| ----- | ------------------------------------------------------------------- |
+| Alt+w | This rule wins: the conflicting rules get an `unless`               |
+| Alt+y | This rule yields: it gets an `unless` per conflicting rule          |
+| Alt+g | Another category for the other rule's rows; Enter saves, Esc stops, |
+|       | Alt+g again: the next other rule                                    |
+
+Categories one letter apart (`groceries:bakery` / `groceries:bakkery`; a
+digit changed into another digit does not count). A category typed that
+does not exist shows, under the field, an existing one a letter away, the
+letter that differs marked; ↓ fills it in. When a part of the category has
+siblings one letter apart that all exist, a line asks "Collapse into 1
+option?" and the bottom bar shows Alt+m:
+
+| Key   | Action                                                               |
+| ----- | -------------------------------------------------------------------- |
+| Alt+m | List the spellings, most used first (rules, rows); ↑/↓ pick, Enter   |
+|       | collapses into it (sub-categories added, rules renamed, the others   |
+|       | removed from categories.yaml), Esc keeps them apart for this session |
+
+In the category tree (Alt+n), a category being added stands in the tree
+where it will be, its new branches and leaf highlighted; Enter creates it.
+
+The rule is checked against every row a moment after the last key, so
+typing is never held up; a key that saves or decides checks first.
 
 A rule that also matches a row another rule already covers is not saved by
 Enter: the store stays one-hot by construction. A red banner says so
