@@ -165,6 +165,11 @@ hledger_preprocessor --config ~/finance/config.yaml <action>
 | `--link-receipts-to-transactions` | `-l`  | Match receipts to bank transactions                                  |
 | `--categorise-transactions`       | `-q`  | TUI: one rule per uncategorised bank transaction group (see H)       |
 | `--check-categorisation`          |       | Report rows no rule matches and rows several rules match             |
+| `--tag-backlog`                   |       | TUI: tags and traceability for labelled receipts and bank rows (I)   |
+| `--backup [--push]`               |       | Encrypted snapshot of the finance root to the backup repository (J)  |
+| `--list-backups`                  |       | Users and versions in the backup repository (J)                      |
+| `--restore`                       |       | Put a snapshot back as a finance root; needs no `--config` (J)       |
+| `--relink-images <folder> ...`    |       | Find the receipt photos again after a restore (J)                    |
 | `--train [names]`                 |       | Train hledger-ai models, incl. `csv-linear` (transaction categories) |
 | `--train-models`                  |       | Train/retrain AI models on accumulated labelled data                 |
 | `--model <name>`                  |       | Which model to train: `setfit`, `qwen-lora`, or `all` (default)      |
@@ -204,32 +209,70 @@ hledger_preprocessor --categorise-transactions --config config.yaml   # or -q
 ```
 
 Uncategorised rows are grouped by payee (else description, else counter
-account), largest group first. For each group the screen shows the rows, a
-draft rule (field, op, value: editable), what the draft would do to every
-row of the root, the category field (with the category tree behind Alt+n)
-and the AI suggestions of the `csv-linear` model when one is trained.
+account), largest group first. The groups come from the rows themselves,
+not from the AI: the AI only proposes the category. For each group the
+screen shows the rule being made as a sentence, one line per condition
+(`Rule: expense where ‹payee› ‹contains› Shop`, then `and ‹amount› ‹equals› 9.99`), the category field under it (with the category tree behind
+Alt+n), the AI suggestions of the `csv-linear` model when one is trained,
+the uncategorised rows the rule takes, and whether it is one-hot.
 
 | Key             | Action                                                                     |
 | --------------- | -------------------------------------------------------------------------- |
-| Enter           | Save the rule (the file is written at once) and show the next              |
+| Enter           | Save the rule (the file is written at once) and show the next;             |
+|                 | on a condition line: go to the category                                    |
 | Tab             | Complete the category: the common start of the matches, else               |
 |                 | the highlighted (or first) match (`groceries:s` → `groceries:supermarket`) |
-| Shift+Tab       | Switch between the value and the category                                  |
-| ↑ / ↓           | Highlight a match (Enter takes it)                                         |
+| Shift+Tab       | Switch between the rule and the category                                   |
+| ↑ / ↓           | In the rule: move between the condition lines; in the category:            |
+|                 | highlight a match (Enter takes it), else ↓ goes into the rows;             |
+|                 | in the rows: go through them (looping); Shift+Tab: back to the category    |
+| → / ←           | In the rows: put the row in the next / previous group (indented,           |
+|                 | one colour per group); group 1 is saved first, then group 2, …             |
+| Alt+f / Alt+o   | Change the field / the op of the condition line the cursor is on           |
+| Alt+i           | Add an `and` condition under the line the cursor is on                     |
+| Alt+r           | Remove the condition line the cursor is on (one always stays)              |
 | Alt+a, Alt+b, … | Take the 1st, 2nd, … AI suggestion and save                                |
 | Alt+n           | Category tree: pick or create a category                                   |
-| Alt+f / Alt+o   | Change the field / the op of the draft                                     |
+| Alt+x           | Split the group: by a word only some rows share, again: one part           |
+|                 | per transaction, again: the whole group                                    |
 | Alt+s           | Skip this group (it comes back at the end)                                 |
 | Alt+w           | This rule wins: the conflicting rules get an `unless`                      |
 | Alt+y           | This rule yields: it gets an `unless` per conflicting rule                 |
+| Alt+g           | Another category for the other rule's rows (when this rule overlaps it);   |
+|                 | Enter saves, Esc stops, Alt+g again: the next other rule                   |
 | Alt+p           | Previous group                                                             |
 | Esc             | Quit                                                                       |
 
-A draft that also matches a row another rule already covers is refused:
-the store stays one-hot by construction. Alt+w resolves it the way "most
-specific wins" would when the draft is the specific one; Alt+y when the
-existing rule is (a broad `payee contains X` next to an existing
-`payee contains X via Y`). Both are data, never order.
+A group whose rows need different categories (a payment provider that
+collects for several shops) is split by hand: → puts a row in group 2, → again
+in group 3 (only while group 2 keeps other rows), ← back. Each group gets a
+rule that picks out exactly its rows: groups 2, 3, … `and text contains <word>` with a word only their rows have (else each row's own words), group 1
+an `unless` per other group. Enter saves group 1, then group 2 comes up with
+its own rule, and so on; once a group is saved the groups stay as they are.
+
+A rule that also matches a row another rule already covers is not saved by
+Enter: the store stays one-hot by construction. A red banner says so
+(`✗ NOT ONE-HOT: 2 row(s) would get 2 rules`) and explains it from the
+conditions and the rows' fields alone: the other rule with its category and
+why both match (when the conditions prove it, that every row of one rule is
+a row of the other; else, for a row, the field value that makes each
+condition true). Colours show what each key does. The rows this rule takes
+are white. The rows the other rule has too are listed once, half white and
+half yellow. Then, in words:
+
+```text
+Alt+w: the white rows (21) and the white-yellow rows (13) get <this category>   (they had: none, <theirs>)
+Alt+y: the white-yellow rows (13) keep <theirs>; the white rows (21) get <this category>
+```
+
+with "Same category either way" when both sides have the same category.
+That outcome is worked out on a copy of the rules with the code that saves
+them. Alt+w is what "most specific wins" would do when this rule is the
+specific one; Alt+y when the existing rule is (a broad `payee contains X`
+next to an existing `payee contains X via Y`). If the other rule's rows are
+categorised wrong, Alt+g gives them another category. Or change this rule
+(another field, op or value, an `and` condition) until it matches none of
+those rows. Both ways are data, never order.
 
 ### H.2 Checking
 
@@ -262,6 +305,166 @@ its top category. A root without rules yet can borrow another root's model:
 ai:
   transaction_model_root: /home/you/finance
 ```
+
+______________________________________________________________________
+
+## I. Tags and Traceability
+
+A category says *what* money went to; a tag says what it was *for*, across
+categories: an event (`seaside-trip`) or a project (`garden-shed`). The
+journal carries tags as hledger tags (`; garden-shed:, seaside-trip:`), so
+`hledger bal tag:garden-shed` shows what a project cost, and the dashboard
+has a "Cost per tag" chart. Two words are special: `traceable` and
+`untraceable` say whether others (a bank, an insurer) can see a payment;
+they become `traceable:yes` / `traceable:no`, and the dashboard's "Seen by
+others" switch filters on them.
+
+Describe events and projects in `tags.yaml` in the finance root (all keys
+optional):
+
+```yaml
+seaside-trip:
+  description: A week by the sea
+  short: sea            # the name beside the event's bar in --tag-backlog
+  from: 2023-05-15
+  to: 2023-05-23
+garden-shed:
+  description: Wood and screws for the shed
+```
+
+While labelling (`--tui-label-receipts`), Alt+t opens the tag editor of
+the receipt: events of the receipt's day are offered first, Tab completes.
+
+### I.1 The backlog of what is labelled already
+
+The requirements of this screen are TB-1 … in
+`tui-image-labeller/requirements.md`.
+
+```bash
+hledger_preprocessor --tag-backlog --config config.yaml
+```
+
+One line per purchase, oldest first: a receipt, a bank row, or a receipt
+paid by card together with its bank row (one line, tagged once). The screen
+holds the column names, the list and one line of keys; nothing else.
+
+```text
+ date       event            | category        | tags        amount
+ 2023-05-14                  | groceries:shop  |              12.00 EUR        🧾 Corner Shop
+ 2023-05-15 ─┐ seaside-trip  | transport:train | luggage      80.00 EUR  🏦 👁  🧾 Railways
+ 2023-05-16  │ seaside-trip  | food:cafe       |              40.00 EUR  🏦 👁     Beach Cafe
+ 2023-05-23 ─┘ seaside-trip  | transport:train |              80.00 EUR  🏦 👁  🧾 Railways
+ 2023-05-27 ─╴ seaside-trip  | transport:toll  |               9.50 EUR  🏦 👁     Toll road
+```
+
+- **Event.** Each event of `tags.yaml` is a bar over its days, with its name
+  (`short:`, else the name). A line that is in the event has a twig (`─`) to
+  the bar; a line put in it outside its days has the twig and the name.
+  Events whose days overlap stand beside each other. An event is not a tag:
+  it is never in the tags column.
+- **Category.** What the journal books: a bank row's rule (`(no rule)` /
+  `(several rules)` when it has none or several), a cash receipt's own
+  category, the bank rule for a card receipt.
+- **Tags.** The line's tags, one after the other.
+- **🏦** The line comes from a bank CSV (a bank row, or a receipt with its
+  bank row).
+- **👁** The payment is followable: others (a bank, an insurer) can see it.
+  A bank row is, cash is not, until you say otherwise.
+- **🧾** The line has a receipt photo.
+
+Long values are cut with `…`; the highlighted line stays in the middle.
+
+| Key         | Action                                                         |
+| ----------- | -------------------------------------------------------------- |
+| ↑ / ↓       | Previous / next line (PgUp/PgDn: ten, Home/End)                |
+| e           | Put the line in an event (window), or take it out of its event |
+| t           | Tags (window): a new one, or put one on the line / take it off |
+| f           | Followable or not                                              |
+| c           | Another bookkeeping category for the line (window)             |
+| r           | Edit the line's receipt in the labeller                        |
+| Enter       | Open the photo of the line's receipt; Esc closes it            |
+| Ctrl+F      | Search the selected column, in a bar above the list            |
+| Alt+← / →   | Select a column                                                |
+| Shift+← / → | Make the selected column narrower / wider (remembered)         |
+| q           | Quit                                                           |
+
+**The start.** The screen is there at once: the page as it was left is
+painted first, then the list as it was read last time takes over (keys
+typed meanwhile are kept). Reading the receipts, the CSVs and the rules
+takes many seconds, so it is done by another process, and only when the
+config, a CSV, the rules or a label changed; what it finds comes into the
+list while you use it. The very first start has nothing to show yet and
+says `Reading the receipts and bank rows…` until the list is there.
+
+**Events.** `e` opens a window: the events whose days hold the line's date
+come first, so `e` Enter puts the line in the event of its days; then
+**+ New event…**, then the other events (a line can be put in an event of
+other days). `e` on a line that is in an event takes it out. A new event is
+made in a form under the list (name, from, to; the dates start as the
+line's date) and written to `tags.yaml`; the line is put in it. While the
+form is open, Ctrl+↑/↓ (or PgUp/PgDn) scroll the list, to look up the last
+purchase of the event. A `short:` name can be added in `tags.yaml`.
+
+`→` on an event in that window (Alt+Enter too; a terminal cannot tell
+Shift+Enter from Enter) opens the event's own menu: **Edit name and
+dates** (the same form, filled in; with another name the lines in the
+event follow) or **Delete** (`d`, and `d` once more: its lines are taken
+out and the event leaves `tags.yaml`).
+
+**Tags.** `t` opens a window with **+ New tag…** and the known tags, with
+how many lines have each; `✓` marks those of the line. Letters typed keep
+only the tags that hold them, as an autocomplete does (Backspace takes a
+letter back; what matches nothing becomes the name of the new tag). Enter
+puts the tag on the line or takes it off. Alt+←/→ sort the list by name or
+by use (shown in the window's top right corner, remembered). Delete, and
+Delete once more, deletes a tag: off every line and out of `tags.yaml`.
+
+**Category.** `c` opens a window with the categories of `categories.yaml`
+(type to find one; what matches nothing can be made as a new category).
+Where the change is made follows from what the journal books:
+
+- a cash receipt: the category in its label;
+- a bank row, or a receipt with its bank row: the rule of
+  `categorisation_rules.yaml` that books it. When that rule books other
+  lines too, a second window asks: **This line only** (the line gets a
+  rule of its own and the old rule no longer fires for it) or **All N
+  lines its rule books** (the rule gets the other category). A line without
+  a rule gets a rule of its own. A line that several rules match is for
+  `--categorise-transactions`.
+
+**Editing a receipt.** `r` opens the receipt of the line in the labeller,
+filled in as it is (the same as `--edit-receipt PHOTO`). The labeller takes
+the terminal and needs some seconds to start; when it ends, the list comes
+back and is read again.
+
+**Search.** Ctrl+F opens a bar above the list for the selected column
+(the description at first). The list follows each key typed; `*` stands
+for anything (`fr*e` finds "France"), case does not matter, and with
+several words all must match. Alt+←/→ change the column. ↑/↓ (or Enter)
+go to what is found with the search still on: from there the keys are the
+list's again (`e`, `t`, `f`, …), and Ctrl+F goes back into the bar. Esc,
+or one more Backspace on an empty bar, ends the search.
+
+**Columns.** Alt+←/→ select a column (marked in the column names): it is
+the one searched, and Shift+←/→ move the line after it (event, category
+and tags can be made wider or narrower). The widths, the selected column
+and the line the cursor was on come back at the next start; they are kept
+in `.tag_backlog_view.json` in the finance root.
+
+In VS Code's terminal, Ctrl+F, Alt+←/→ and Ctrl+↑/↓ only reach the screen
+with `"terminal.integrated.sendKeybindingsToShell": true`.
+
+Every change is written when it is made.
+
+**Where it is written.** A receipt's tags go into its label (only its
+`tags` key changes; followable as the word `traceable` or `untraceable`).
+Bank rows without a receipt get their tags in `transaction_tags.yaml` in
+the finance root; the pipeline adds them to the journal. Run the pipeline
+afterwards to see the tags in the journal and on the dashboard. The
+screen keeps three files of its own in the finance root:
+`.tag_backlog_items.json` (the list as read last), `.tag_backlog_page.json`
+(the page as it was left) and `.tag_backlog_view.json`; all three can be
+deleted, the list is then read again.
 
 ______________________________________________________________________
 
