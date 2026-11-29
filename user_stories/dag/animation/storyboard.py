@@ -37,6 +37,18 @@ LAYER_SCENES: dict[str, tuple[str, ...]] = {
     "matching_out": ("match",),
     "journal_out": ("book",),
     "visualization": ("overview",),
+    # Newer stages have no scene of their own yet: the nearest one.
+    "tag_defs": ("categories",),
+    "rules_tui": ("classify",),
+    "cat_rules": ("classify",),
+    "rule_check": ("classify",),
+    "ai_history": ("answers",),
+    "ai_models": ("questions",),
+    "tags": ("book",),
+    "backup": ("safe",),
+    "backup_repo": ("safe",),
+    "restore": ("safe",),
+    "relink": ("photo",),
 }
 ORDER = (
     "setup categories opening pay cash_machine statement receipt photo crop "
@@ -51,6 +63,9 @@ SECTION_SCENES: dict[str, tuple[str, ...]] = {
     "Step 4": ("run", "book"),
     "Step 5": ("book", "overview"),
     "Transaction Classification": ("statement", "classify"),
+    "Private AI": ("photo", "questions", "answers"),
+    "Tags and Traceability": ("statement", "book", "overview"),
+    "Backup and Restore": ("safe",),
     "Cross-cutting": ("safe",),
 }
 EXTRA_BY_SECTION: dict[str, tuple[str, ...]] = {

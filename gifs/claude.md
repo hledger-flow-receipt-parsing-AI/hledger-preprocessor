@@ -69,6 +69,64 @@ when they differ, so: **code or manifest change â†’ `scenarios/regenerate.sh` â†
 receipt assets.** Videos/GIFs/casts are gitignored and uploaded with
 `gifs/scripts/publish_media.sh` (asks before touching the release).
 
+## Terminal sessions (rules screen, tag backlog, backup, pipeline, private AI)
+
+Everything that is not "one receipt in the labelling TUI" is recorded as a
+**terminal session**: `scenarios/sessions/<slug>.yaml` lists the commands typed
+at a real bash prompt and what is done on the real screens;
+`gifs/automation/session_driver.py` drives it, `gifs/scripts/record_session.sh`
+records it. `scenarios/README.md` documents the manifest.
+
+```
+UPDATE_GOLDEN=1 gifs/scripts/record_session.sh backup_restore   # or: gifs/b_backup_restore/generate.sh
+  1 build the invented books -> $TMPDIR/hp_session_backup_restore/{finance,home,...}
+  2 record the real shell    -> gifs/<demo_dir>/recordings/<gif_video>.cast
+  3 agg + ffmpeg             -> output/<gif_video>.gif / .mp4
+    facts of the recorded run -> scenarios/_runs/session_<slug>.run.json (the golden)
+    markers.py               -> output/<gif_video>_markers.json
+                                (step__<id> per step, DAG nodes, run_fingerprint)
+```
+
+- The driver prints nothing of its own: the video shows the program's output
+  and the typed commands only. Steps and DAG nodes travel as invisible
+  markers (`hp-step`, `hp-node`).
+- One recording may serve several stories; a story names the step its part
+  starts at (`video_start: step__restore`). The captions under the video are
+  the manifest's step captions, in plain words.
+- A story whose recording labels the receipt of another story takes that
+  story's receipt captions (`captions_from: US-2b.1` beside `receipt_image`).
+- Nothing is tuned by hand to look good, and nothing is made to look
+  perfect either: the receipts the local AI learns from in
+  `train_and_suggest` are as untidy as a real shoebox
+  (`scenarios/harness/seed_receipts.py::seed_varied_history`: two branches of
+  one shop, two shops at one address, categories and ways of paying that
+  mostly follow the shop, stains), so the real models score between about 70%
+  and 98% on unseen receipts and the recording shows a guess being corrected.
+  Change that history, not the program, when the numbers should move.
+- A passphrase is sent with `secret:` at a `getpass` prompt: it is never
+  echoed, so it is never in the cast. Use invented passphrases only.
+- `gifs/<demo_dir>/generate.sh` (what `./build_userstories.sh --gifs` and
+  `--gif <demo_dir>` call) records with `UPDATE_GOLDEN=1`: re-creating the
+  site after a code change gives a new video, a new golden and new diagram
+  texts in one go, provided the manifest's `expect:` still holds.
+- After `scenarios/regenerate.sh <slug>` (a fresh run without recording) the
+  sidecar's fingerprint must still equal the golden's
+  (`test/scenarios/test_sessions.py`); if the facts changed, record again.
+
+## Routes (flows)
+
+`user_stories/dag/user_flows.yaml` lists the routes a person takes through
+the stories (starting from nothing, every month, teaching the AI, looking
+back with tags, a new laptop, a second person); `flows.py` renders the route
+cards on the landing page, the thin bar of routes on top of every page and
+one page per route, each step with the command to type, the clip of the
+story's recording (`video_from: step__<id>`) and, for a step about a receipt,
+the picture of that receipt (the story's `receipt_image`, or the step's own
+`receipt:`). The site has no side pane: every story stays reachable from the
+list under the picture on the landing page.
+`test/site/test_flows.py` checks every story id, every flag and every marker
+a route names.
+
 ## Staleness traces
 
 Each recording also writes `output/<demo>_coverage.json`: the Python files

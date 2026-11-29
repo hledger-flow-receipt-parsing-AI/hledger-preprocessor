@@ -1,0 +1,79 @@
+# =============================================================================
+# Session — the whole pipeline in one command, then hledger reads the result.
+# One real run (scenarios/harness/session.py); golden, DAG texts and video
+# come from it.
+# =============================================================================
+id: run_pipeline
+title: "From bank statement and receipts to the books"
+stories: [US-4.1]
+gif_video: p1_run_pipeline
+demo_dir: 4_run_pipeline_real
+terminal: {rows: 36, cols: 120}
+hooks: scenarios.sessions.run_pipeline
+
+root:
+  scenario: US-2b.1
+  label_from_run: true
+  # The payments and rules the rules-screen session ends with.
+  bank_rows:
+    - "20-02-2025,NL79 TRIO 0379 2834 09,9.99,debit,Voorbeeld Winkel,NL789,IC,pas 12,947.84"
+    - "21-02-2025,NL79 TRIO 0379 2834 09,4.50,debit,Voorbeeld Winkel,NL789,IC,pas 13,943.34"
+    - "03-03-2025,NL79 TRIO 0379 2834 09,35.00,debit,Fietsenmaker Spaak,NL321,IC,band en ketting,908.34"
+  rules:
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Voorbeeld Winkel"}]
+      target: "groceries:supermarket"
+      source: tui
+      created: "2026-01-01"
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Fietsenmaker Spaak"}]
+      target: "repairs:bike"
+      source: tui
+      created: "2026-01-01"
+
+steps:
+  - id: pipeline
+    node: [csv_ekoplaza_4217_jan15, csv_voorbeeld_winkel_feb, csv_fietsenmaker_mar03, lbl_ekoplaza_card_eur]
+    caption: >-
+      One command does all the work: it checks the settings, reads the bank
+      statement and the receipts, checks that every payment has a rule, finds
+      the bank payment behind each receipt and writes the books.
+    run: "hledger_preprocessor --config config.yaml --run-pipeline --non-interactive"
+    timeout: 600
+    after: 2.5
+
+  - id: books
+    node: [jrnl_groceries_ekoplaza, jrnl_groceries_supermarket, jrnl_repairs_bike_spaak, jrnl_bank_after]
+    caption: >-
+      The books are plain text that the free program hledger reads. Every
+      payment is written down twice: once where the money went, once where
+      it came from. That is all double-entry bookkeeping is.
+    run: "hledger -f test_working_dir/all-years.journal print"
+    expect: ["expenses:groceries:ekoplaza", "assets:at:triodos:checking"]
+    after: 5.0
+
+expect:
+  bank_balance: "908.34"
+  spent_ekoplaza: "42.17"
+  spent_supermarket: "14.49"
+  spent_bike: "35.00"
+  entries: 5
+
+dag:
+  node_bindings:
+    csv_voorbeeld_winkel_feb:
+      layer: csv_txn
+      label: "Triodos {row1_signed}, {row2_signed}\n{row1_payee}"
+      desc: "Two card payments at {row1_payee} ({row1_date} and {row2_date}), booked by their rule"
+    jrnl_groceries_supermarket:
+      layer: journal_out
+      label: "Expenses:Groceries:\nSupermarket {spent_supermarket} EUR"
+      desc: "Both payments at {row1_payee}, booked by their rule as groceries"
+    jrnl_repairs_bike_spaak:
+      layer: journal_out
+      label: "Expenses:Repairs:\nBike {spent_bike} EUR"
+      desc: "The payment at {row3_payee}, booked by its rule as a bike repair"
+    jrnl_bank_after:
+      layer: journal_out
+      label: "Bank account\n{bank_balance} EUR left"
+      desc: "The other side of every entry: what left the bank account, so 1000 became {bank_balance}"

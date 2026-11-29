@@ -1,0 +1,23 @@
+{
+  "facts": {
+    "bank_balance": "908.34",
+    "entries": 5,
+    "spent_bike": "35.00",
+    "spent_ekoplaza": "42.17",
+    "spent_supermarket": "14.49"
+  },
+  "fingerprint": "32506719d2b6b169",
+  "gif_video": "p1_run_pipeline",
+  "session": "run_pipeline",
+  "steps": [
+    {
+      "exit": 0,
+      "id": "pipeline"
+    },
+    {
+      "exit": 0,
+      "id": "books"
+    }
+  ],
+  "title": "From bank statement and receipts to the books"
+}

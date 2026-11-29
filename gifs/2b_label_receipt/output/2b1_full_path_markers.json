@@ -8,35 +8,35 @@
     "cat_basic__groceries": 72.36,
     "cat_basic__repairs": 75.64,
     "catcfg_default": 63.12,
-    "csv_ekoplaza_4217_jan15": 85.44,
+    "csv_ekoplaza_4217_jan15": 86.0,
     "dirp_default": 32.6,
     "fnames_default": 48.4,
-    "img_ekoplaza_card": 95.57,
-    "lbl_ekoplaza_card_eur": 133.03,
+    "img_ekoplaza_card": 95.11,
+    "lbl_ekoplaza_card_eur": 132.86,
     "malgo_default": 65.76,
-    "nolbl_ekoplaza_card_eur": 97.58,
+    "nolbl_ekoplaza_card_eur": 97.12,
     "start_2024_1000eur": 80.08,
-    "tui_ekoplaza_card_eur": 108.29,
-    "tui_ekoplaza_card_eur__add_another": 117.93,
-    "tui_ekoplaza_card_eur__address_selector": 118.93,
-    "tui_ekoplaza_card_eur__amount": 115.46,
-    "tui_ekoplaza_card_eur__bank_account": 113.88,
-    "tui_ekoplaza_card_eur__category": 111.04,
-    "tui_ekoplaza_card_eur__change": 116.94,
-    "tui_ekoplaza_card_eur__currency": 114.69,
-    "tui_ekoplaza_card_eur__date": 108.29,
-    "tui_ekoplaza_card_eur__done": 131.5,
-    "tui_ekoplaza_card_eur__is_withdrawal": 109.79,
-    "tui_ekoplaza_card_eur__shop_city": 126.29,
-    "tui_ekoplaza_card_eur__shop_country": 128.25,
-    "tui_ekoplaza_card_eur__shop_house_nr": 123.7,
-    "tui_ekoplaza_card_eur__shop_name": 119.78,
-    "tui_ekoplaza_card_eur__shop_street": 121.4,
-    "tui_ekoplaza_card_eur__shop_zipcode": 124.77,
-    "tui_ekoplaza_card_eur__subtotal": 129.77,
-    "tui_ekoplaza_card_eur__total_tax": 130.12
+    "tui_ekoplaza_card_eur": 108.2,
+    "tui_ekoplaza_card_eur__add_another": 117.83,
+    "tui_ekoplaza_card_eur__address_selector": 118.8,
+    "tui_ekoplaza_card_eur__amount": 115.34,
+    "tui_ekoplaza_card_eur__bank_account": 113.78,
+    "tui_ekoplaza_card_eur__category": 110.95,
+    "tui_ekoplaza_card_eur__change": 116.85,
+    "tui_ekoplaza_card_eur__currency": 114.57,
+    "tui_ekoplaza_card_eur__date": 108.2,
+    "tui_ekoplaza_card_eur__done": 131.39,
+    "tui_ekoplaza_card_eur__is_withdrawal": 109.7,
+    "tui_ekoplaza_card_eur__shop_city": 126.19,
+    "tui_ekoplaza_card_eur__shop_country": 128.15,
+    "tui_ekoplaza_card_eur__shop_house_nr": 123.59,
+    "tui_ekoplaza_card_eur__shop_name": 119.62,
+    "tui_ekoplaza_card_eur__shop_street": 121.3,
+    "tui_ekoplaza_card_eur__shop_zipcode": 124.67,
+    "tui_ekoplaza_card_eur__subtotal": 129.66,
+    "tui_ekoplaza_card_eur__total_tax": 130.01
   },
-  "run_fingerprint": "a79a405a512c7ca5",
+  "run_fingerprint": "61a8d882122c5dc3",
   "segments": [
     {
       "duration": 72.36,
@@ -47,17 +47,17 @@
       "file": "us_2b_1_categories.mp4"
     },
     {
-      "duration": 5.36,
+      "duration": 5.92,
       "file": "us_2b_1_starting_journal.mp4"
     },
     {
-      "duration": 8.28,
+      "duration": 8.24,
       "file": "us_2b_1_bank_csv.mp4"
     },
     {
-      "duration": 49.96,
+      "duration": 49.28,
       "file": "2b_label_receipt.mp4"
     }
   ],
-  "total_duration": 143.68
+  "total_duration": 143.52
 }

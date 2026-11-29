@@ -114,14 +114,16 @@ RULES: list[tuple[str, Replacement]] = [
 _COMPILED = [(re.compile(p), r) for p, r in RULES]
 
 # Story numbers: US-2b.1 (a story), US-3.x / US-2b (a whole step), optionally
-# followed by "(matching) stories", which the replacement already says.
+# followed by "(matching) stories", which the replacement already says.  The
+# sections without a step number have letters: US-C.6, US-AI.1, US-T.2, US-B.3,
+# US-X.1.
 STORY_REF_RE = re.compile(
-    r"\bUS-(\d+[a-zA-Z]?)(?:\.(\d+|x))?\b((?: \w+)? stories\b)?"
+    r"\bUS-(\d+[a-zA-Z]?|[A-Z]{1,2})(?:\.(\d+|x))?\b((?: \w+)? stories\b)?"
 )
 
 # What must not appear in visible site text (see the module docstring).
 JARGON: dict[str, str] = {
-    "story number": r"\bUS-\d",
+    "story number": r"\bUS-[\dA-Z]",
     "TUI": r"\bTUI\b",
     "CSV": r"\bCSVs?\b",
     "DAG": r"\bDAG\b",

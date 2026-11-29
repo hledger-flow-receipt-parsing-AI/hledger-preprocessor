@@ -1,0 +1,27 @@
+{
+  "markers": {
+    "ai_history_receipts": 1.03,
+    "ai_models_trained": 27.93,
+    "img_ekoplaza_card": 30.1,
+    "lbl_ekoplaza_ai": 67.99,
+    "nolbl_ekoplaza_ai": 30.1,
+    "step__label": 30.1,
+    "step__train": 1.03,
+    "tui_ekoplaza_ai": 38.36,
+    "tui_ekoplaza_ai__add_another": 58.58,
+    "tui_ekoplaza_ai__address_selector": 60.05,
+    "tui_ekoplaza_ai__amount": 54.58,
+    "tui_ekoplaza_ai__bank_account": 50.57,
+    "tui_ekoplaza_ai__category": 48.36,
+    "tui_ekoplaza_ai__change": 56.69,
+    "tui_ekoplaza_ai__currency": 52.71,
+    "tui_ekoplaza_ai__date": 42.44,
+    "tui_ekoplaza_ai__done": 66.15,
+    "tui_ekoplaza_ai__is_withdrawal": 46.47,
+    "tui_ekoplaza_ai__subtotal": 62.25,
+    "tui_ekoplaza_ai__total_tax": 64.04
+  },
+  "run_fingerprint": "a024dd1815c1d76c",
+  "source": "focus",
+  "total_duration": 71.48
+}

@@ -18,7 +18,6 @@ tui-image-labeller; this test is here because the scenario harness is.
 The home directory is replaced, so nothing touches the real ``~/.hledger-ai``.
 """
 
-import copy
 import importlib.util
 import io
 import json
@@ -29,7 +28,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Dict, List
 
 import pytest
 
@@ -60,58 +59,12 @@ ENTER = "\r"  # accepts what is filled in: the best suggestion
 EKOPLAZA = "Ekoplaza: Groenerstraat, 89, 7898BA, Timboektoe, Belgie"
 
 
-def _seed_labelled_receipts(*, root: Path, count: int) -> None:
-    """Invented history: card payments at the scenario's shop and cash
-    payments at a bike repair shop, each with a rendered receipt photo."""
-    from gifs.automation.receipt_renderer import render, view_from_label
-
-    record = (
-        REPO_ROOT / "scenarios" / "_runs" / "us_2b_1.run.json"
-    ).read_text()
-    template: Dict[str, Any] = json.loads(record.replace("<ROOT>", str(root)))[
-        "label"
-    ]
-    for index in range(count):
-        label = copy.deepcopy(template)
-        day, hour, minute = index % 13 + 1, 9 + index % 9, 7 * index % 60
-        moment = f"2025-01-{day:02d}T{hour:02d}:{minute:02d}:00"
-        paid = round(11.35 + 3.17 * index, 2)
-        transaction = label["net_bought_items"]["account_transactions"][0]
-        if index % 2 == 1:  # a bike repair at another shop
-            label["receipt_category"] = "repairs:bike"
-            label["net_bought_items"]["description"] = "repairs:bike"
-            label["shop_identifier"]["name"] = "Fietsenmaker Jansen"
-            label["shop_identifier"]["address"].update(
-                {"street": "Spaakweg", "house_nr": "4", "zipcode": "1234AB"}
-            )
-        # Cash at either shop: the shop must not give the payment away, so
-        # the account can only be told from the receipt's payment lines.
-        if index % 3 == 2:
-            transaction["account"].update(
-                {"bank": "wallet", "account_type": "physical"}
-            )
-            transaction["tendered_amount_out"] = 100.0
-            transaction["change_returned"] = round(100.0 - paid, 2)
-        else:
-            transaction["tendered_amount_out"] = paid
-            transaction["change_returned"] = 0.0
-        label["total_tax"] = round(paid * 0.21 / 1.21, 2)
-        for holder in (label, label["net_bought_items"], transaction):
-            holder["the_date"] = moment
-        stem = f"history_{index:02d}"
-        raw = root / "receipt_images_input" / f"{stem}.jpg"
-        label["raw_img_filepaths"] = [str(raw)]
-        label.pop("raw_img_filepath", None)
-        image, _ = render(view=view_from_label(label=label))
-        image.convert("RGB").save(raw, "JPEG")
-        image.convert("RGB").save(
-            root / "receipt_images_processed" / f"{stem}_cropped.jpg", "JPEG"
-        )
-        folder = root / "receipt_labels" / stem
-        folder.mkdir(parents=True)
-        (folder / "receipt_image_to_obj_label.json").write_text(
-            json.dumps(label, indent=4)
-        )
+# The invented history (card payments at the scenario's shop, cash payments
+# at a bike repair shop, each with a rendered photo) is shared with the
+# train_and_suggest session; highlight_window_driver.py imports it from here.
+from scenarios.harness.seed_receipts import (  # noqa: E402
+    seed_labelled_receipts as _seed_labelled_receipts,
+)
 
 
 class Tui:

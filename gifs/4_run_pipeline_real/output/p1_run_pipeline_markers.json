@@ -1,0 +1,17 @@
+{
+  "markers": {
+    "csv_ekoplaza_4217_jan15": 1.12,
+    "csv_fietsenmaker_mar03": 1.12,
+    "csv_voorbeeld_winkel_feb": 1.12,
+    "jrnl_bank_after": 14.34,
+    "jrnl_groceries_ekoplaza": 14.34,
+    "jrnl_groceries_supermarket": 14.34,
+    "jrnl_repairs_bike_spaak": 14.34,
+    "lbl_ekoplaza_card_eur": 1.12,
+    "step__books": 14.34,
+    "step__pipeline": 1.12
+  },
+  "run_fingerprint": "32506719d2b6b169",
+  "source": "nodes-only",
+  "total_duration": 22.26
+}

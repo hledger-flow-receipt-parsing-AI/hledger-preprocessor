@@ -32,7 +32,7 @@
     "withdrawn_amount": "100",
     "withdrawn_currency": "GBP"
   },
-  "fingerprint": "1cd648e56a805d03",
+  "fingerprint": "7594cb0073bdb442",
   "gif_video": "2b3_full_path",
   "label": {
     "ai_receipt_categorisation": null,
@@ -85,6 +85,7 @@
               ]
             ]
           },
+          "csv_delimiter": null,
           "date_format": "dmy",
           "decimal_format": null,
           "input_csv_filename": "triodos_2024-2025.csv",
@@ -116,6 +117,7 @@
           "csv_column_mapping": {
             "csv_column_mapping": null
           },
+          "csv_delimiter": null,
           "date_format": null,
           "decimal_format": null,
           "input_csv_filename": null,
@@ -138,6 +140,7 @@
           "csv_column_mapping": {
             "csv_column_mapping": null
           },
+          "csv_delimiter": null,
           "date_format": null,
           "decimal_format": null,
           "input_csv_filename": null,
@@ -160,6 +163,7 @@
           "csv_column_mapping": {
             "csv_column_mapping": null
           },
+          "csv_delimiter": null,
           "date_format": null,
           "decimal_format": null,
           "input_csv_filename": null,
@@ -182,6 +186,7 @@
           "csv_column_mapping": {
             "csv_column_mapping": null
           },
+          "csv_delimiter": null,
           "date_format": null,
           "decimal_format": null,
           "input_csv_filename": null,
@@ -204,6 +209,7 @@
           "csv_column_mapping": {
             "csv_column_mapping": null
           },
+          "csv_delimiter": null,
           "date_format": null,
           "decimal_format": null,
           "input_csv_filename": null,
@@ -234,6 +240,7 @@
       },
       "file_names": {
         "categories_filename": "categories.yaml",
+        "categorisation_rules_filename": "categorisation_rules.yaml",
         "receipt_img": {
           "crop": "_cropped",
           "crop_ext": ".jpg",
@@ -296,6 +303,7 @@
       "shop_account_nr": null
     },
     "subtotal": null,
+    "tags": [],
     "the_date": "2025-03-20T14:00:00",
     "total_tax": null,
     "transaction_hash": null,

@@ -1,0 +1,174 @@
+# =============================================================================
+# Session — a backup, a lost laptop, and the books back with one passphrase.
+#
+# One real run of the real program in a real shell (see
+# scenarios/harness/session.py and gifs/automation/session_driver.py).  The
+# golden record, the DAG texts and the video all come from this run.
+#
+# The folders (scenarios/sessions/backup_restore.py builds them):
+#   ~/finance            the books: the card-receipt story's, with the receipt
+#                        photo as taken, rotated and cropped
+#   ~/finance-backups    this laptop's clone of the backup repository
+#   ~/phone              the phone, with the photo under its own name
+#   ../online/finance-backups.git   the private repository (a bare git
+#                        repository on this disk stands for the online one);
+#                        another person, sam, has two snapshots in it
+# "~" is the session's own fresh home folder, never the real one.
+# =============================================================================
+id: backup_restore
+title: "Back up the books, lose the laptop, get everything back"
+stories: [US-B.1, US-B.2, US-B.3, US-B.4, US-B.5]
+gif_video: b1_backup_restore
+demo_dir: b_backup_restore
+terminal: {rows: 36, cols: 120}
+hooks: scenarios.sessions.backup_restore
+
+root:
+  scenario: US-2b.1
+  label_from_run: true
+  folder: home/finance
+
+steps:
+  - id: backup
+    node: [lbl_ekoplaza_card_eur, img_ekoplaza_card]
+    caption: >-
+      One command packs the books into a single locked file: the settings,
+      the bank statement, the rules and what you answered about each
+      receipt. The first time, you choose a passphrase and type it twice;
+      it never shows on the screen. The photos are too big to go in, so
+      they are only listed, each with its own fingerprint.
+    run: "hledger_preprocessor --config config.yaml --backup --push"
+    screen:
+      - {stream: "New backup passphrase: ", timeout: 120}
+      - {pause: 1.6}
+      - {secret: "otter lantern violet seven plums"}
+      - {stream: "The same passphrase again: "}
+      - {pause: 1.4}
+      - {secret: "otter lantern violet seven plums"}
+      - {stream: "go in."}
+      - {stream: "photos are listed"}
+      - {stream: "written and read back"}
+      - {node: bk_snapshot}
+    expect:
+      - "This is the first backup of user 'alex'"
+      - "photos are listed with their SHA-256, not copied"
+      - "written and read back"
+      - "Committed."
+      - "Pushed."
+    after: 4.0
+
+  - id: list
+    node: [bk_repo]
+    caption: >-
+      The backup repository is shared: every person has a folder of their
+      own with their own versions, and their own passphrase. Without a
+      passphrase all anyone can see is a name, a time and a size.
+    run: "hledger_preprocessor --list-backups --backup-repo ~/finance-backups"
+    expect: ["alex: 1 snapshot(s)", "sam: 2 snapshot(s)", "<- newest"]
+    after: 4.0
+
+  - id: lose
+    caption: >-
+      The laptop is gone, and with it the books and the photos. What is
+      left is the backup repository online, and the passphrase in your head.
+    run: "cd .. && rm -rf finance finance-backups && ls"
+    after: 2.5
+
+  - id: clone
+    caption: >-
+      Months later, on a new laptop: first fetch the backup repository
+      again. (Here a folder on the same disk stands for the private online
+      repository.)
+    run: "git clone ../online/finance-backups.git"
+    after: 2.0
+
+  - id: restore
+    node: [rs_books]
+    caption: >-
+      One command and the one passphrase put the newest version of the books
+      back where they were. Where each photo was, a small stand-in picture is
+      placed that knows the fingerprint of the photo it waits for.
+    run: "hledger_preprocessor --restore --backup-repo finance-backups --backup-user alex"
+    screen:
+      - {stream: "Backup passphrase of 'alex': ", timeout: 120}
+      - {pause: 1.6}
+      - {secret: "otter lantern violet seven plums"}
+      - {stream: "Restored"}
+      - {stream: "photos are placeholders for now"}
+    expect:
+      - "Restoring snapshot"
+      - "photos are placeholders for now"
+      - "--relink-images"
+    after: 5.0
+
+  - id: pipeline
+    node: [rs_books_work]
+    caption: >-
+      The books work at once, without a single photo: the receipt was
+      answered already, so the program reads the answers, not the picture,
+      and builds the accounts as before.
+    run: "cd finance && hledger_preprocessor --config config.yaml --run-pipeline --non-interactive"
+    timeout: 600
+    after: 4.0
+
+  - id: relink
+    node: [img_phone_folder]
+    caption: >-
+      The photos are still on the phone, under the phone's own names. The
+      program goes through the folder, recognises the receipt photo by its
+      fingerprint, puts it back, and makes the turned and the cut-out
+      version of it again exactly as they were.
+    run: "hledger_preprocessor --config config.yaml --relink-images ~/phone"
+    screen:
+      - {stream: "Put back"}
+      - {stream: "Every photo is back."}
+      - {node: rs_photos_back}
+    expect:
+      - "found by their SHA-256"
+      - "Making rotated and cropped photos again from the originals"
+      - "Every photo is back."
+    after: 5.0
+
+expect:
+  photos_listed: 3
+  originals_listed: 1
+  pushed: true
+  users: 2
+  snapshots_alex: 1
+  snapshots_sam: 2
+  placeholders_after_restore: 3
+  photos_found_by_hash: 1
+  photos_made_again: 2
+  made_again_same_bytes: 2
+  every_photo_back: true
+  placeholders_at_the_end: 0
+  photos_back_same_bytes: 3
+  labels_restored: 1
+  journal_made_from_restored_books: true
+
+dag:
+  node_bindings:
+    bk_snapshot:
+      layer: backup
+      label: "Locked snapshot\n{snapshot_files} files inside"
+      desc: "One encrypted file with the settings, the bank statement, the rules and the answers about each receipt; the {photos_listed} photos are only listed, each with its fingerprint"
+    bk_repo:
+      layer: backup_repo
+      label: "Backup repository\n{users} people, {snapshots} versions"
+      desc: "A private repository several people push to: {user} has {snapshots_alex} version, {other_user} has {snapshots_sam}; without a passphrase only names, times and sizes can be read"
+    rs_books:
+      layer: restore
+      label: "Books restored\n{placeholders_after_restore} stand-in photos"
+      desc: "{restored_files} files are back where they were; each of the {placeholders_after_restore} photos is a small stand-in picture that knows the fingerprint of the photo it waits for"
+    rs_books_work:
+      layer: restore
+      label: "Bookkeeping runs\nwithout the photos"
+      desc: "The receipt was answered already, so the pipeline builds the accounts from the answers, not from the picture"
+    img_phone_folder:
+      layer: receipt_img
+      label: "Phone folder\n{phone_files_looked_at} files"
+      desc: "The phone's own folder: the receipt photo under the phone's name, between other pictures and a video"
+    rs_photos_back:
+      layer: relink
+      label: "{photos_back_same_bytes} photos back: {photos_found_by_hash} found,\n{photos_made_again} made again"
+      desc: "The original was recognised by its fingerprint among {phone_files_looked_at} files; the turned and the cut-out version were made again from it, byte for byte as before"

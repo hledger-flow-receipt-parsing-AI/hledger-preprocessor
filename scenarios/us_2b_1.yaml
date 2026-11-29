@@ -38,9 +38,9 @@ fixtures:
 
   # Opening-balance journal (start_2024_1000eur DAG node).
   starting_journal: |
-    2024/01/01 Opening Balances
-        Assets:Checking          €1000.00
-        Equity:Opening Balances
+    2024/01/01 Opening balances
+        assets:at:triodos:checking          EUR 1000.00
+        equity:opening balances
 
   # Bank CSV (csv_ekoplaza_4217_jan15 DAG node) — the row that a later
   # matching step would link this receipt to.
@@ -48,7 +48,7 @@ fixtures:
     filename: triodos_2025.csv
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
-      - "15-01-2025,NL79 TRIO 0379 2834 09,-42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,1000.00"
+      - "15-01-2025,NL79 TRIO 0379 2834 09,42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,1000.00"
 
   # The receipt image the TUI labels is rendered from this manifest
   # (gifs/automation/receipt_renderer.py) and named <receipt_image_stem>.jpg.
@@ -99,7 +99,7 @@ dag:
   node_bindings:
     # The bank statement line, from this scenario's own bank CSV fixture.
     csv_ekoplaza_4217_jan15:
-      label: "Triodos {csv1_amount} EUR\n{csv1_date} {csv1_payee}"
+      label: "Triodos {csv1_signed} EUR\n{csv1_date} {csv1_payee}"
     img_ekoplaza_card:
       label: "{image_stem}.jpg"
       desc: "Photo of the {shop_name} receipt, paid {pay_method}"

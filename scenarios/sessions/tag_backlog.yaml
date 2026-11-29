@@ -1,0 +1,185 @@
+# =============================================================================
+# Session — the tag backlog: say what purchases were FOR (an event, a
+# project), and whether others can see a payment; then the pipeline, then
+# hledger adds up what an event cost.
+#
+# One real run of the real program in a real shell (see
+# scenarios/harness/session.py and gifs/automation/session_driver.py).  The
+# golden record, the DAG texts and the video all come from this run.
+# =============================================================================
+id: tag_backlog
+title: "Say what purchases were for"
+stories: [US-T.1, US-T.2, US-T.3, US-T.4, US-T.5]
+gif_video: t2_tag_backlog
+demo_dir: t_tag_backlog
+terminal: {rows: 30, cols: 132}
+hooks: scenarios.sessions.tag_backlog
+
+# The books of the card-receipt story (the Ekoplaza receipt, labelled, with
+# its bank payment) plus four bank payments without a receipt, each with its
+# rule, and two things to tag with: an event with days, a project without.
+root:
+  scenario: US-2b.1
+  label_from_run: true
+  bank_rows:
+    - "16-01-2025,NL79 TRIO 0379 2834 09,6.40,debit,Koffiehuis De Boon,NL654,IC,pas 11,951.43"
+    - "20-02-2025,NL79 TRIO 0379 2834 09,9.99,debit,Voorbeeld Winkel,NL789,IC,pas 12,941.44"
+    - "21-02-2025,NL79 TRIO 0379 2834 09,4.50,debit,Voorbeeld Winkel,NL789,IC,pas 13,936.94"
+    - "03-03-2025,NL79 TRIO 0379 2834 09,35.00,debit,Fietsenmaker Spaak,NL321,IC,band en ketting,901.94"
+  rules:
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Koffiehuis De Boon"}]
+      target: "food:coffee"
+      source: manual
+      created: "2026-01-01"
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Voorbeeld Winkel"}]
+      target: "groceries:supermarket"
+      source: manual
+      created: "2026-01-01"
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Fietsenmaker Spaak"}]
+      target: "repairs:bike"
+      source: manual
+      created: "2026-01-01"
+  files:
+    tags.yaml: |
+      winter-market:
+        description: Three days at the winter market
+        short: market
+        from: 2025-01-14
+        to: 2025-01-16
+      cargo-bike:
+        description: Everything the cargo bike costs
+
+steps:
+  - id: backlog
+    node: [tag_events_file, csv_ekoplaza_4217_jan15, csv_koffiehuis_640_jan16, csv_fietsenmaker_mar03, lbl_ekoplaza_card_eur]
+    caption: >-
+      One line per purchase, oldest first. The receipt and the coffee fall in
+      the days of the winter market, so one key puts each of them in that
+      event. The bike repair gets the project it belongs to, a new word of
+      its own, a mark that nobody else can see this payment, and a new event
+      made on the spot.
+    run: "hledger_preprocessor --config config.yaml --tag-backlog"
+    tui: top
+    screen:
+      - {see: "Ekoplaza", timeout: 120}
+      - {see: "groceries:ekoplaza", timeout: 120}
+      - {see: "repairs:bike", timeout: 120}
+      - {see: "q quit"}
+      - {pause: 3.0}
+      # The receipt of 15 January: the event of its days is offered first.
+      - {key: e, node: tag_event_winter_market}
+      - {see: "New event"}
+      - {pause: 1.8}
+      - {key: enter}
+      - {see: "2025-01-15 ─┐ market"}
+      - {pause: 1.5}
+      # The coffee of 16 January, a bank payment without a receipt.
+      - {key: down}
+      - {key: e}
+      - {see: "New event"}
+      - {pause: 1.0}
+      - {key: enter}
+      - {see: "2025-01-16 ─┘ market"}
+      - {pause: 1.5}
+      # The bike repair: a known tag, not followable, a new tag, a new event.
+      - {key: down, times: 3}
+      - {pause: 0.8}
+      - {key: t, node: tag_bank_row_bike}
+      - {see: "New tag"}
+      - {see: "cargo-bike  (0)"}
+      - {pause: 1.8}
+      - {key: enter}
+      - {see: "| cargo-bike "}
+      - {pause: 1.2}
+      - {key: f}
+      - {pause: 1.5}
+      - {key: t}
+      - {see: "cargo-bike  (1)"}
+      - {key: up}
+      - {pause: 0.8}
+      - {key: enter}
+      - {see: "Name"}
+      - {type: "commute"}
+      - {pause: 0.8}
+      - {key: enter}
+      - {see: "| cargo-bike, commute "}
+      - {pause: 1.2}
+      - {key: e}
+      - {see: "New event"}
+      - {pause: 1.2}
+      - {key: enter}
+      - {see: "From (YYYY-MM-DD)"}
+      - {type: "bike-weekend"}
+      - {key: tab}
+      - {key: backspace, times: 10, pace: 0.04}
+      - {type: "2025-03-01"}
+      - {key: tab}
+      - {key: backspace, times: 10, pace: 0.04}
+      - {type: "2025-03-03"}
+      - {pause: 1.5}
+      - {key: enter}
+      - {gone: "From (YYYY-MM-DD)"}
+      - {see: "2025-03-03 ─┤ bike-weekend"}
+      - {pause: 3.0}
+      - {key: q}
+    expect: ["change(s) this run"]
+    after: 2.0
+
+  - id: pipeline
+    node: [jrnl_tagged_entries]
+    caption: >-
+      The pipeline writes the books again. Every entry now carries what it
+      was for, next to what kind of spending it was.
+    run: "hledger_preprocessor --config config.yaml --run-pipeline --non-interactive"
+    timeout: 600
+    after: 2.0
+
+  - id: tag_report
+    node: [viz_tag_total]
+    caption: >-
+      Now the books can answer a new kind of question: what did the winter
+      market cost in all, groceries and coffee together?
+    run: "hledger -f test_working_dir/all-years.journal balance expenses tag:winter-market"
+    expect: ["expenses:groceries:ekoplaza", "expenses:food:coffee"]
+    after: 4.0
+
+expect:
+  receipt_tags: ["winter-market"]
+  coffee_tags: ["winter-market"]
+  bike_tags: ["cargo-bike", "commute", "bike-weekend"]
+  bike_followable: false
+  new_event: "bike-weekend"
+  new_event_from: "2025-03-01"
+  new_event_to: "2025-03-03"
+  winter_market_total: "48.57"
+  cargo_bike_total: "35.00"
+
+dag:
+  node_bindings:
+    csv_koffiehuis_640_jan16:
+      layer: csv_txn
+      label: "Triodos {row1_signed} EUR\n{row1_date} Koffiehuis"
+      desc: "A card payment at {row1_payee}, without a receipt"
+    tag_events_file:
+      layer: tag_defs
+      label: "{event_name}\n{event_from} to {event_to}"
+      desc: "Events and projects are described once: {event_name} has days, the project cargo-bike has none"
+    tag_event_winter_market:
+      layer: tags
+      label: "In {event_name}:\nreceipt and coffee"
+      desc: "The Ekoplaza receipt and the coffee fall in the days of {event_name}; one key put each of them in it"
+    tag_bank_row_bike:
+      layer: tags
+      label: "Bike repair: {bike_tag_count} tags,\nnot seen by others"
+      desc: "The payment at Fietsenmaker Spaak: {bike_tags_text}; marked as a payment others cannot follow"
+    jrnl_tagged_entries:
+      layer: journal_out
+      label: "Entries carry\nwhat they were for"
+      desc: "The books name the event or project of every tagged purchase, next to its kind of spending"
+    viz_tag_total:
+      layer: visualization
+      label: "{event_name}\n{winter_market_total} EUR in all"
+      desc: "hledger adds up every purchase of {event_name}, whatever its kind of spending: {winter_market_total} EUR"

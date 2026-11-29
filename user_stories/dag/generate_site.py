@@ -28,6 +28,16 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 from animation.page import figure_html, story_anim_css, story_anim_js
 from animation.storyboard import story_animation
+from flows import (
+    flows_css,
+    flows_of_story,
+    load_flows,
+    prepare_flows,
+    routes_block_html,
+    story_routes_html,
+    topbar_html,
+    write_flow_pages,
+)
 from plain_words import plain, replace_story_refs
 from story_components import (
     build_node_index,
@@ -51,6 +61,11 @@ OUTPUT_DIR_DEFAULT = SCRIPT_DIR / "site"
 # the deploy needs no local media.  Set from --media-base-url in main().
 MEDIA_BASE_URL: Optional[str] = None
 
+# The routes through the stories (user_flows.yaml, prepared by flows.py);
+# filled in main() and read by the top bar, the landing page and the story
+# pages.
+FLOWS: List[Dict[str, Any]] = []
+
 # Map story sections to GIF directories and cast file directories.
 SECTION_TO_GIF_DIR: Dict[str, Optional[str]] = {
     "Step 1a: Account Configuration": "1a_setup_config",
@@ -61,6 +76,9 @@ SECTION_TO_GIF_DIR: Dict[str, Optional[str]] = {
     "Step 4: Pipeline Execution": "4_run_pipeline",
     "Step 5: Visualisation": "5_show_plots",
     "Transaction Classification": None,
+    "Private AI": None,
+    "Tags and Traceability": None,
+    "Backup and Restore": None,
     "Cross-cutting Concerns": None,
 }
 
@@ -82,7 +100,16 @@ SECTION_PRIMARY_LAYERS: Dict[str, List[str]] = {
     ],
     "Step 4: Pipeline Execution": ["journal_out"],
     "Step 5: Visualisation": ["visualization"],
-    "Transaction Classification": ["csv_txn", "journal_out"],
+    "Transaction Classification": [
+        "csv_txn",
+        "rules_tui",
+        "cat_rules",
+        "rule_check",
+        "journal_out",
+    ],
+    "Private AI": ["ai_history", "ai_models"],
+    "Tags and Traceability": ["tag_defs", "tags"],
+    "Backup and Restore": ["backup", "backup_repo", "restore", "relink"],
 }
 
 DEFAULT_THEME = "dracula"
@@ -211,6 +238,58 @@ def story_animation_svg(
         captions=captions,
         receipt_png=RECEIPTS_ROOT / receipt_image if receipt_image else None,
     )
+
+
+@typechecked
+def session_steps(
+    *, story: Dict[str, Any], markers: Dict[str, float], say: Any
+) -> List[Dict[str, Any]]:
+    """The steps of the terminal session that recorded the story's video
+    (scenarios/sessions/), each with its plain caption and the moment it
+    starts in the video; [] for a story without such a recording."""
+    from scenarios.harness.session import session_for_video, step_captions
+
+    gif_video = story.get("gif_video")
+    if not gif_video:
+        return []
+    session = session_for_video(gif_video=gif_video)
+    if session is None:
+        return []
+    steps: List[Dict[str, Any]] = []
+    for step_id, caption in step_captions(session).items():
+        moment = markers.get(f"step__{step_id}")
+        if moment is not None:
+            steps.append(
+                {"id": step_id, "caption": say(text=caption), "time": moment}
+            )
+    return sorted(steps, key=lambda step: step["time"])
+
+
+def session_steps_css() -> str:
+    """The list of steps under the video of a terminal session."""
+    return """
+/* ---- steps of a recorded terminal session ---- */
+.session-steps { margin: 0.6rem 0 0; padding: 0; list-style: none;
+  counter-reset: step; }
+.session-steps li { counter-increment: step; margin: 0 0 0.35rem;
+  border: 1px solid var(--border, #d0d7de); border-radius: 6px;
+  background: var(--bg-card, #fff); }
+.session-steps button { all: unset; box-sizing: border-box; display: flex;
+  gap: 0.6rem; width: 100%; padding: 0.45rem 0.7rem; cursor: pointer;
+  font-size: 0.88rem; line-height: 1.4; color: var(--text, #24292f); }
+.session-steps button::before { content: counter(step); flex: 0 0 1.5rem;
+  height: 1.5rem; border-radius: 50%; text-align: center;
+  line-height: 1.5rem; font-weight: 600; font-size: 0.8rem;
+  background: var(--border, #d0d7de); color: var(--text, #24292f); }
+.session-steps button:focus-visible { outline: 2px solid
+  var(--accent, #2563eb); outline-offset: 1px; border-radius: 6px; }
+.session-steps li.current { border-color: var(--accent, #2563eb);
+  box-shadow: 0 0 0 1px var(--accent, #2563eb); }
+.session-steps li.current button::before {
+  background: var(--accent, #2563eb); color: #fff; }
+.session-steps-title { margin: 0.9rem 0 0; font-size: 0.8rem;
+  color: var(--text-muted, #57606a); }
+"""
 
 
 def dag_stories(*, stories: List[Dict]) -> List[Dict]:
@@ -1758,7 +1837,7 @@ def generate_css(*, dim_opacity: Optional[float] = None) -> str:
     explorer_edge_op = round(node_op * 0.33, 2)
     css = """\
 :root {
-  --sidebar-width: 220px;
+  --topbar-height: 2.5rem;
   --bg: #1a1b26;
   --bg-sidebar: #16161e;
   --bg-card: #24283b;
@@ -1783,42 +1862,37 @@ def generate_css(*, dim_opacity: Optional[float] = None) -> str:
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg); color: var(--text);
-  display: flex; min-height: 100vh;
+  min-height: 100vh; padding-top: var(--topbar-height);
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-/* Sidebar */
-.sidebar {
-  width: var(--sidebar-width); background: var(--bg-sidebar);
-  border-right: 1px solid var(--border); padding: 0.5rem 0.6rem;
-  position: fixed; top: 0; left: 0; bottom: 0;
-  overflow-y: auto; z-index: 10;
+/* Every story, as a list under the picture on the landing page */
+.story-index { margin-top: 1rem; }
+.story-index > summary {
+  cursor: pointer; font-weight: 600; font-size: 0.9rem;
+  color: var(--text-muted); padding: 0.4rem 0;
 }
-.sidebar h1 { font-size: 1rem; margin-bottom: 1rem; }
-.sidebar h1 a { color: var(--text); }
-.sidebar details { margin-bottom: 0.5rem; }
-.sidebar summary {
-  cursor: pointer; font-weight: 600; font-size: 0.85rem;
-  padding: 0.3rem 0; color: var(--text-muted);
-  list-style: none;
+.story-index-sections {
+  columns: 4 16rem; column-gap: 1.5rem; margin-top: 0.5rem;
 }
-.sidebar summary::-webkit-details-marker { display: none; }
-.sidebar summary::before { content: '▸ '; }
-.sidebar details[open] > summary::before { content: '▾ '; }
-.sidebar ul { list-style: none; padding-left: 0.8rem; }
-.sidebar li { padding: 0.15rem 0; }
-.sidebar li a {
+.story-index-sections section { break-inside: avoid; margin-bottom: 0.9rem; }
+.story-index h3 {
+  font-size: 0.8rem; margin: 0 0 0.25rem; color: var(--text-muted);
+}
+.story-index ul { list-style: none; padding: 0; }
+.story-index li { padding: 0.1rem 0; }
+.story-index li a {
   font-size: 0.8rem; color: var(--text-muted);
-  display: block; padding: 0.15rem 0.4rem; border-radius: 3px;
+  padding: 0.1rem 0.3rem; border-radius: 3px;
 }
-.sidebar li a:hover, .sidebar li a.active, .sidebar li a.explorer-active {
+.story-index li a:hover, .story-index li a.explorer-active {
   color: var(--accent); background: var(--bg-card); text-decoration: none;
 }
 
 /* Main content */
 .main {
-  margin-left: var(--sidebar-width); flex: 1;
+  max-width: 1700px; margin: 0 auto;
   padding: 0.75rem 1rem;
 }
 .main h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
@@ -2223,7 +2297,6 @@ a:hover { text-decoration: underline; }
   justify-content: center; line-height: 1;
 }
 .zoom-resize-btn:hover { background: var(--accent); color: #fff; }
-.sidebar.zoom-pane { position: fixed; overflow-y: auto; }
 """
     return (
         css.replace("__NODE_OP__", str(node_op))
@@ -2691,7 +2764,7 @@ def generate_explorer_js() -> str:
     clearHighlights();
     if (idx < 0 || idx >= STORIES.length) {
       statusEl.style.display = 'none';
-      document.querySelectorAll('.sidebar li a.explorer-active').forEach(function(a) {
+      document.querySelectorAll('.story-index li a.explorer-active').forEach(function(a) {
         a.classList.remove('explorer-active');
       });
       return;
@@ -2747,17 +2820,14 @@ def generate_explorer_js() -> str:
       swLine.setAttribute('stroke-width', story.pattern === 'bold' ? '4' : '2.5');
     }
 
-    document.querySelectorAll('.sidebar li a.explorer-active').forEach(function(a) {
+    document.querySelectorAll('.story-index li a.explorer-active').forEach(function(a) {
       a.classList.remove('explorer-active');
     });
-    var sidebar = document.querySelector('.sidebar');
-    document.querySelectorAll('.sidebar li a').forEach(function(a) {
+    var sidebar = document.querySelector('.story-index');
+    document.querySelectorAll('.story-index li a').forEach(function(a) {
       if (a.getAttribute('data-story') === story.id) {
         a.classList.add('explorer-active');
-        // Open parent <details> if collapsed so the link is visible
-        var det = a.closest('details');
-        if (det && !det.open) det.open = true;
-        // Scroll only the sidebar, not the page
+        // The list stays as the reader left it (open or closed).
         var aRect = a.getBoundingClientRect();
         var sRect = sidebar.getBoundingClientRect();
         if (aRect.top < sRect.top) {
@@ -2873,8 +2943,8 @@ def generate_explorer_js() -> str:
     });
   });
 
-  // --- Sidebar link click -> highlight that story on DAG ---
-  document.querySelectorAll('.sidebar li a').forEach(function(a) {
+  // --- Click in the story list -> highlight that story on the DAG ---
+  document.querySelectorAll('.story-index li a').forEach(function(a) {
     a.addEventListener('click', function(e) {
       var sid = a.getAttribute('data-story');
       for (var i = 0; i < STORIES.length; i++) {
@@ -2904,7 +2974,7 @@ def generate_explorer_js() -> str:
   }
 
   hintsEl.textContent =
-    'Click a story on the left \u00b7 scroll to zoom \u00b7 drag to move';
+    '\u2190 \u2192 next story \u00b7 scroll to zoom \u00b7 drag to move';
 })();
 """
 
@@ -3225,52 +3295,60 @@ def _line_swatch_svg(*, colour: str, pattern: str) -> str:
     sw = "3.5" if pattern == "bold" else "2"
     da_attr = f' stroke-dasharray="{da}"' if da else ""
     return (
-        '<svg class="sidebar-swatch" viewBox="0 0 22 10"'
+        '<svg class="story-swatch" viewBox="0 0 22 10"'
         ' style="width:22px;height:10px;vertical-align:middle;margin-right:4px;flex-shrink:0"><line'
         f' x1="1" y1="5" x2="21" y2="5" stroke="{colour}"'
         f' stroke-width="{sw}"{da_attr}/></svg>'
     )
 
 
-def _sidebar_html(
+def _topbar_html(
+    *,
+    current_flow_id: Optional[str] = None,
+    story_id: Optional[str] = None,
+) -> str:
+    """The thin bar of routes on top of every page (flows.py); on a story
+    page the routes that story is a step of are marked."""
+    related: Tuple[str, ...] = ()
+    if story_id:
+        related = tuple(
+            flow["id"]
+            for flow in flows_of_story(flows=FLOWS, story_id=story_id)
+        )
+    return topbar_html(
+        flows=FLOWS, current_flow_id=current_flow_id, related_flow_ids=related
+    )
+
+
+def _story_index_html(
     *,
     sections: "OrderedDict[str, List[Dict]]",
-    current_story_id: Optional[str] = None,
     stories_with_video: Optional[set] = None,
 ) -> str:
-    html = '<nav class="sidebar zoom-pane" data-zoom-id="sidebar">\n'
-    html += '<div class="zoom-pane-inner">\n'
-    html += '<h1><a href="{INDEX_PATH}">hledger-preprocessor</a></h1>\n'
-    html += (
-        '<p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:1rem">'
-    )
-    html += "How it works, story by story</p>\n"
+    """Every story as a list, closed until asked for, under the picture on
+    the landing page; ``{STORIES_PATH}`` is filled in by the page."""
     swv = stories_with_video or set()
+    total = sum(len(stories) for stories in sections.values())
+    html = '<details class="story-index">\n'
+    html += f"<summary>All {total} stories, one by one</summary>\n"
+    html += '<div class="story-index-sections">\n'
     for section, stories in sections.items():
-        is_current = current_story_id and any(
-            s["id"] == current_story_id for s in stories
-        )
-        has_playable = any(s["id"] in swv for s in stories)
-        open_attr = " open" if (is_current or has_playable) else ""
-        html += f"<details{open_attr}>\n"
-        html += f"<summary>{_esc(plain(text=section))}</summary>\n<ul>\n"
+        html += f"<section>\n<h3>{_esc(plain(text=section))}</h3>\n<ul>\n"
         for s in stories:
-            active = ' class="active"' if s["id"] == current_story_id else ""
             play_icon = " &#x25b6;" if s["id"] in swv else ""
             swatch = _line_swatch_svg(
                 colour=s.get("colour", "#7aa2f7"),
                 pattern=s.get("pattern", "solid"),
             )
             html += (
-                f'<li><a href="{{STORIES_PATH}}/{s["id"]}.html"{active}'
+                f'<li><a href="{{STORIES_PATH}}/{s["id"]}.html"'
                 f' data-story="{_esc(s["id"])}"'
                 ' style="display:inline-flex;align-items:center">'
                 f"{swatch}"
                 f'{_esc(s["title"])}{play_icon}</a></li>\n'
             )
-        html += "</ul>\n</details>\n"
-    html += "</div>\n"  # close zoom-pane-inner
-    html += "</nav>\n"
+        html += "</ul>\n</section>\n"
+    html += "</div>\n</details>\n"
     return html
 
 
@@ -3283,18 +3361,29 @@ def generate_index_html(
 ) -> str:
     head = _html_head(title="How it works — hledger-preprocessor")
     head = head.replace("{CSS_PATH}", "assets/css/style.css")
-    sidebar = _sidebar_html(
-        sections=sections, stories_with_video=stories_with_video
-    )
-    sidebar = sidebar.replace("{INDEX_PATH}", "index.html")
-    sidebar = sidebar.replace("{STORIES_PATH}", "stories")
+    topbar = _topbar_html()
+    topbar = topbar.replace("{INDEX_PATH}", "index.html")
+    topbar = topbar.replace("{FLOWS_PATH}", "flows")
 
     main = '<div class="main">\n'
     main += "<h1>How hledger-preprocessor works</h1>\n"
+    # What the program is, then the routes through it (flows.py).
+    main += (
+        '<p class="site-intro">hledger-preprocessor keeps your books from'
+        " the statement files of your bank and the photos of your receipts:"
+        " every payment is written down twice, once where the money left and"
+        " once where it arrived, which is what double-entry bookkeeping"
+        " means. The AI that helps you with the typing is trained on your"
+        " own answers and runs only on your own computer, so nothing about"
+        " your money leaves it.</p>\n"
+    )
+    main += routes_block_html(flows=FLOWS)
+    main += "<h2>Every story in one picture</h2>\n"
     main += '<p style="margin-bottom:0.8rem;color:var(--text-muted)">'
     main += (
-        "Each coloured line in the picture is one story. Pick a story on the"
-        " left to see it step by step, with a video."
+        "Each coloured line in the picture is one story: the left and right"
+        " arrow keys go from one story to the next. The list under the"
+        " picture opens any story step by step, with its recording."
     )
     main += "</p>\n"
 
@@ -3317,6 +3406,9 @@ def generate_index_html(
         main += '<span class="hints" id="explorer-hints"></span>\n'
         main += "</div>\n"
         main += "</div>\n"
+    main += _story_index_html(
+        sections=sections, stories_with_video=stories_with_video
+    ).replace("{STORIES_PATH}", "stories")
     main += "</div>\n"
 
     # Embed story data and explorer JS
@@ -3326,7 +3418,7 @@ def generate_index_html(
         f'<script src="assets/js/zoom-pane.js"></script>\n'
     )
 
-    return head + sidebar + main + js_block + "</body>\n</html>\n"
+    return head + topbar + main + js_block + "</body>\n</html>\n"
 
 
 # ---------------------------------------------------------------------------
@@ -3831,17 +3923,15 @@ def generate_story_html(
     captions: Optional[Dict[str, str]] = None,
     layer_labels: Optional[Dict[str, str]] = None,
     animation_svg: Optional[str] = None,
+    steps: Optional[List[Dict[str, Any]]] = None,
+    video_start_time: Optional[float] = None,
 ) -> str:
     sid = story["id"]
     head = _html_head(title=f"{story['title']} — hledger-preprocessor")
     head = head.replace("{CSS_PATH}", "../assets/css/style.css")
-    sidebar = _sidebar_html(
-        sections=sections,
-        current_story_id=sid,
-        stories_with_video=stories_with_video,
-    )
-    sidebar = sidebar.replace("{INDEX_PATH}", "../index.html")
-    sidebar = sidebar.replace("{STORIES_PATH}", ".")
+    topbar = _topbar_html(story_id=sid)
+    topbar = topbar.replace("{INDEX_PATH}", "../index.html")
+    topbar = topbar.replace("{FLOWS_PATH}", "../flows")
 
     colour = story.get("colour", "#7aa2f7")
     status = story.get("status")
@@ -3930,6 +4020,8 @@ def generate_story_html(
         if so_that:
             main += f'<span class="bdd-kw">so that</span> {_esc(so_that)}'
         main += "\n</div>\n"
+    # The routes this story is a step of (flows.py).
+    main += story_routes_html(flows=FLOWS, story_id=sid)
 
     # Acceptance criteria (shown for stories without DAG paths)
     ac_list = story.get("acceptance_criteria", [])
@@ -3975,6 +4067,22 @@ def generate_story_html(
         main += '<div class="video-hint">'
         main += "Click a step in the diagram to jump the video there."
         main += "</div>\n"
+        if steps:
+            # What happens in the recording, step by step; a click jumps
+            # the video to that step, and the step being played is marked.
+            main += (
+                '<p class="session-steps-title">What you see in this'
+                " recording of the real program:</p>\n"
+                '<ol class="session-steps" id="session-steps">\n'
+            )
+            for step in steps:
+                main += (
+                    f'<li data-step="{_esc(step["id"])}"'
+                    f' data-time="{step["time"]}">'
+                    f'<button type="button">{_esc(step["caption"])}</button>'
+                    "</li>\n"
+                )
+            main += "</ol>\n"
     else:
         main += (
             '<div class="coming-soon">No demo recorded for this story'
@@ -4120,8 +4228,51 @@ def generate_story_html(
         "})();\n"
         "</script>\n"
     )
+    # Terminal-session recordings: the step being played is marked, a click
+    # on a step jumps there, and a story about a later part of the recording
+    # starts the video at that part.
+    start_json = json.dumps(video_start_time)
+    js_block += (
+        "<script>\n"
+        "(function() {\n"
+        "  var vid = document.getElementById('demo-video');\n"
+        "  if (!vid) return;\n"
+        f"  var startAt = {start_json};\n"
+        "  if (startAt !== null) {\n"
+        "    var seekStart = function() {\n"
+        "      if (vid.currentTime < 0.05) vid.currentTime = startAt;\n"
+        "    };\n"
+        "    if (vid.readyState >= 1) seekStart();\n"
+        "    else vid.addEventListener('loadedmetadata', seekStart);\n"
+        "  }\n"
+        "  var list = document.getElementById('session-steps');\n"
+        "  if (!list) return;\n"
+        "  var items = Array.prototype.slice.call(list.children);\n"
+        "  function mark() {\n"
+        "    var current = null;\n"
+        "    items.forEach(function(li) {\n"
+        "      if (vid.currentTime + 0.05 >= parseFloat(li.dataset.time))\n"
+        "        current = li;\n"
+        "    });\n"
+        "    items.forEach(function(li) {\n"
+        "      li.classList.toggle('current', li === current);\n"
+        "    });\n"
+        "  }\n"
+        "  items.forEach(function(li) {\n"
+        "    li.querySelector('button').addEventListener('click',\n"
+        "      function() {\n"
+        "        vid.currentTime = parseFloat(li.dataset.time);\n"
+        "        mark();\n"
+        "      });\n"
+        "  });\n"
+        "  vid.addEventListener('timeupdate', mark);\n"
+        "  vid.addEventListener('seeked', mark);\n"
+        "  mark();\n"
+        "})();\n"
+        "</script>\n"
+    )
 
-    return head + sidebar + main + js_block + "</body>\n</html>\n"
+    return head + topbar + main + js_block + "</body>\n</html>\n"
 
 
 def _esc(text: str) -> str:
@@ -4183,7 +4334,10 @@ def copy_assets(
 
     # Write CSS and JS
     (css_dir / "style.css").write_text(
-        generate_css(dim_opacity=dim_opacity) + story_anim_css()
+        generate_css(dim_opacity=dim_opacity)
+        + story_anim_css()
+        + flows_css()
+        + session_steps_css()
     )
     (js_dir / "dag-sync.js").write_text(generate_js())
     (js_dir / "dag-explorer.js").write_text(generate_explorer_js())
@@ -4277,6 +4431,26 @@ def main() -> None:
         )
         if vid:
             stories_with_video.add(s["id"])
+
+    # The routes through the stories (flows.py), prepared once: each step
+    # with its story and the clip of that story's recording.
+    FLOWS[:] = prepare_flows(
+        flows=load_flows(),
+        stories=stories,
+        say=make_plain_say(stories=load_data().get("stories", [])),
+        video_for=lambda s: get_video_for_story(
+            story=s,
+            section=s.get("section", ""),
+            video_map=video_map,
+            all_videos=all_videos,
+        ),
+        markers_for=lambda s: get_markers_for_story(
+            story=s,
+            section=s.get("section", ""),
+            marker_json_map=marker_json_map,
+        ),
+        receipts_dir=RECEIPTS_ROOT,
+    )
 
     # Copy assets
     print(f"Copying assets to {output_dir}...")
@@ -4492,11 +4666,31 @@ def main() -> None:
         # The journal section generation is skipped; the data will be
         # included at another time via the GIF demo.
 
+        # A story whose recording labels the receipt of another story (the
+        # AI fills in the card receipt) takes that story's plain captions.
         captions = (
-            story_captions(story_id=story["id"], timestamps=timestamps)
+            story_captions(
+                story_id=story.get("captions_from", story["id"]),
+                timestamps=timestamps,
+            )
             if receipt_img
             else {}
         )
+        steps = session_steps(
+            story=story,
+            markers=raw_markers,
+            say=make_plain_say(stories=load_data().get("stories", [])),
+        )
+        video_start_time = (
+            raw_markers.get(str(story["video_start"]))
+            if story.get("video_start")
+            else None
+        )
+        if story.get("video_start") and video_start_time is None and vid:
+            print(
+                f"  note: {story['id']}: no marker {story['video_start']}"
+                " in its recording; the video starts at the beginning"
+            )
         layer_labels = {
             node_index[nid]["layer"]: node_index[nid]["layer_label"]
             for nid in node_path
@@ -4534,13 +4728,31 @@ def main() -> None:
             captions=captions,
             layer_labels=layer_labels,
             animation_svg=animation_svg,
+            steps=steps,
+            video_start_time=video_start_time,
         )
         (output_dir / "stories" / f"{story['id']}.html").write_text(
             story_html, encoding="utf-8"
         )
 
+    # One page per route (flows.py).
+    print("Generating route pages...")
+    route_pages = write_flow_pages(
+        output_dir=output_dir,
+        flows=FLOWS,
+        head_for=lambda title: _html_head(
+            title=f"{title} — hledger-preprocessor"
+        ).replace("{CSS_PATH}", "../assets/css/style.css"),
+        nav_for=lambda flow_id: _topbar_html(current_flow_id=flow_id)
+        .replace("{INDEX_PATH}", "../index.html")
+        .replace("{FLOWS_PATH}", "."),
+        media_base=MEDIA_BASE_URL or "../assets/videos",
+        # Stills of the clips need the recordings on this disk.
+        posters=not MEDIA_BASE_URL,
+    )
+
     print(f"Done! Site generated at {output_dir}/")
-    print(f"  {len(flat)} story pages + index.html")
+    print(f"  {len(flat)} story pages + {route_pages} route pages + index.html")
     print(f"  Open {output_dir}/index.html in a browser to preview.")
 
 

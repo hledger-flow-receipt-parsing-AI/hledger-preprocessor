@@ -406,6 +406,14 @@ postprocess_cast() {
 
     local cast_file="${1:-$CAST_FILE}"
 
+    # Terminal sessions type at a real shell prompt: every character echoed
+    # is its own output event, and the clean-up below would delete the
+    # spaces of a typed command.
+    if [[ "${SKIP_CAST_POSTPROCESS:-0}" == "1" ]]; then
+        log "Keeping the cast as recorded (no post-processing)"
+        return 0
+    fi
+
     log "Post-processing cast file..."
     CAST_FILE="$cast_file" python -m gifs.automation.cast_postprocess
 }

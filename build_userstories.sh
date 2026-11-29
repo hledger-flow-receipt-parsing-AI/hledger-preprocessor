@@ -10,7 +10,8 @@
 #   ./build_userstories.sh --gifs              # Re-record all GIFs
 #   ./build_userstories.sh --gifs-standalone   # Re-record self-contained GIFs only
 #   ./build_userstories.sh --gifs-config       # Re-record config-dependent GIFs only
-#   ./build_userstories.sh --gif <dir_name>    # Re-record a single GIF (e.g. 2b_label_receipt)
+#   ./build_userstories.sh --gif <dir_name>    # Re-record a single GIF (e.g. 2b_label_receipt,
+#                                              #   t_tag_backlog, b_backup_restore)
 #   ./build_userstories.sh --serve [port]      # Build + serve (default port: 8059)
 #   ./build_userstories.sh --serve-only [port] # Just serve (no rebuild, default port: 8059)
 #   ./build_userstories.sh --help              # Show this help
@@ -273,7 +274,9 @@ run_site() {
 
 # GIF scripts that are self-contained (no config path needed).  The
 # 2b_label_* demos are scenario recordings (gifs/scripts/record_scenario.sh)
-# that materialise their own fixtures from scenarios/<id>.yaml.
+# that materialise their own fixtures from scenarios/<id>.yaml; the demos
+# after them are terminal sessions (gifs/scripts/record_session.sh) that
+# build their own books from scenarios/sessions/<slug>.yaml.
 STANDALONE_GIFS=(
     1a_setup_config
     1b_add_category
@@ -288,6 +291,12 @@ STANDALONE_GIFS=(
     3b_foreign_currency_match
     3c_widen_date_match
     3d_disambiguate_match
+    c_categorise_transactions
+    4_run_pipeline_real
+    t_tag_backlog
+    b_backup_restore
+    ai_train_and_suggest
+    2b_label_skip_and_tag
 )
 
 # GIF scripts that require a config path (use init_demo / common.sh)

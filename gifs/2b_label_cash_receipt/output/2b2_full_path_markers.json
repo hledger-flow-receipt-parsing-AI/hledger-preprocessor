@@ -10,32 +10,32 @@
     "catcfg_default": 63.12,
     "dirp_default": 32.6,
     "fnames_default": 48.4,
-    "img_coffee_cash": 87.07,
-    "lbl_coffee_cash": 123.63,
+    "img_coffee_cash": 86.86,
+    "lbl_coffee_cash": 123.97,
     "malgo_default": 65.76,
-    "nolbl_coffee_cash": 89.08,
+    "nolbl_coffee_cash": 88.86,
     "start_2024_1000eur": 80.08,
-    "tui_coffee_cash": 99.62,
-    "tui_coffee_cash__add_another": 108.23,
-    "tui_coffee_cash__address_selector": 109.23,
-    "tui_coffee_cash__amount": 106.02,
-    "tui_coffee_cash__bank_account": 104.45,
-    "tui_coffee_cash__category": 102.37,
-    "tui_coffee_cash__change": 107.11,
-    "tui_coffee_cash__currency": 105.26,
-    "tui_coffee_cash__date": 99.62,
-    "tui_coffee_cash__done": 122.14,
-    "tui_coffee_cash__is_withdrawal": 101.14,
-    "tui_coffee_cash__shop_city": 116.71,
-    "tui_coffee_cash__shop_country": 118.34,
-    "tui_coffee_cash__shop_house_nr": 114.11,
-    "tui_coffee_cash__shop_name": 110.09,
-    "tui_coffee_cash__shop_street": 112.15,
-    "tui_coffee_cash__shop_zipcode": 115.19,
-    "tui_coffee_cash__subtotal": 120.41,
-    "tui_coffee_cash__total_tax": 120.77
+    "tui_coffee_cash": 100.02,
+    "tui_coffee_cash__add_another": 108.61,
+    "tui_coffee_cash__address_selector": 109.58,
+    "tui_coffee_cash__amount": 106.38,
+    "tui_coffee_cash__bank_account": 104.82,
+    "tui_coffee_cash__category": 102.76,
+    "tui_coffee_cash__change": 107.49,
+    "tui_coffee_cash__currency": 105.61,
+    "tui_coffee_cash__date": 100.02,
+    "tui_coffee_cash__done": 122.5,
+    "tui_coffee_cash__is_withdrawal": 101.51,
+    "tui_coffee_cash__shop_city": 117.08,
+    "tui_coffee_cash__shop_country": 118.71,
+    "tui_coffee_cash__shop_house_nr": 114.48,
+    "tui_coffee_cash__shop_name": 110.39,
+    "tui_coffee_cash__shop_street": 112.52,
+    "tui_coffee_cash__shop_zipcode": 115.56,
+    "tui_coffee_cash__subtotal": 120.77,
+    "tui_coffee_cash__total_tax": 121.13
   },
-  "run_fingerprint": "611e119849ab1b6c",
+  "run_fingerprint": "f0c02c943f1c93bc",
   "segments": [
     {
       "duration": 72.36,
@@ -46,13 +46,13 @@
       "file": "us_2b_2_categories.mp4"
     },
     {
-      "duration": 5.36,
+      "duration": 5.92,
       "file": "us_2b_2_starting_journal.mp4"
     },
     {
-      "duration": 48.88,
+      "duration": 48.64,
       "file": "2b_label_cash_receipt.mp4"
     }
   ],
-  "total_duration": 134.32
+  "total_duration": 134.64
 }

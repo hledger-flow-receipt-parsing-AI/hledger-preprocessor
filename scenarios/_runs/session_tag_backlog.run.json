@@ -1,0 +1,45 @@
+{
+  "facts": {
+    "bike_followable": false,
+    "bike_tag_count": 3,
+    "bike_tags": [
+      "cargo-bike",
+      "commute",
+      "bike-weekend"
+    ],
+    "bike_tags_text": "cargo-bike, commute, bike-weekend",
+    "cargo_bike_total": "35.00",
+    "coffee_tags": [
+      "winter-market"
+    ],
+    "event_from": "2025-01-14",
+    "event_name": "winter-market",
+    "event_to": "2025-01-16",
+    "new_event": "bike-weekend",
+    "new_event_from": "2025-03-01",
+    "new_event_to": "2025-03-03",
+    "receipt_tags": [
+      "winter-market"
+    ],
+    "tagged_bank_rows": 2,
+    "winter_market_total": "48.57"
+  },
+  "fingerprint": "b2a495a014465f3c",
+  "gif_video": "t2_tag_backlog",
+  "session": "tag_backlog",
+  "steps": [
+    {
+      "exit": 0,
+      "id": "backlog"
+    },
+    {
+      "exit": 0,
+      "id": "pipeline"
+    },
+    {
+      "exit": 0,
+      "id": "tag_report"
+    }
+  ],
+  "title": "Say what purchases were for"
+}

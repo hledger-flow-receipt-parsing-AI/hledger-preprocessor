@@ -5,8 +5,9 @@
 # so the golden snapshots, the DAG node content and (on next recording) the GIF
 # all reflect the new real behaviour.
 #
-#   scenarios/regenerate.sh                # all scenarios
-#   scenarios/regenerate.sh US-2b.1        # one scenario
+#   scenarios/regenerate.sh                # all scenarios and sessions
+#   scenarios/regenerate.sh US-2b.1        # one labelling scenario
+#   scenarios/regenerate.sh tag_backlog    # one terminal session
 #
 # Requires the runnable stack: the hledger_preprocessor conda env active (or its
 # python on PATH), hledger + hledger-flow on PATH, and tui_labeller + pexpect
@@ -25,13 +26,19 @@ scenarios=("$@")
 if [ ${#scenarios[@]} -eq 0 ]; then
     mapfile -t scenarios < <(
         python3 -c "from scenarios.harness.manifest import all_manifests; \
-print('\n'.join(m.id for m in all_manifests()))"
+from scenarios.harness.session import all_sessions; \
+print('\n'.join([m.id for m in all_manifests()] + [s.id for s in all_sessions()]))"
     )
 fi
 
 for s in "${scenarios[@]}"; do
-    echo ">>> Running scenario $s ..."
-    python3 -m scenarios.harness.run_scenario "$s" --update
+    if python3 -c "import sys; from scenarios.harness.session import load_session; load_session(sys.argv[1])" "$s" 2>/dev/null; then
+        echo ">>> Running terminal session $s ..."
+        python3 -m scenarios.harness.session "$s" --update
+    else
+        echo ">>> Running scenario $s ..."
+        python3 -m scenarios.harness.run_scenario "$s" --update
+    fi
 done
 
 echo ">>> Deriving DAG overlay ..."

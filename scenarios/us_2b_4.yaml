@@ -14,14 +14,14 @@ fixtures:
     food: {restaurant: {}}
     groceries: {ekoplaza: {}}
   starting_journal: |
-    2024/01/01 Opening Balances
-        Assets:Checking          €1000.00
-        Equity:Opening Balances
+    2024/01/01 Opening balances
+        assets:at:triodos:checking          EUR 1000.00
+        equity:opening balances
   bank_csv:
     filename: triodos_2025.csv
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
-      - "05-04-2025,NL79 TRIO 0379 2834 09,-30.00,debit,Restaurant De Kas,NL456,IC,food:restaurant,970.00"
+      - "05-04-2025,NL79 TRIO 0379 2834 09,30.00,debit,Restaurant De Kas,NL456,IC,food:restaurant,970.00"
   receipt_image_stem: split_dinner
 
 script:
@@ -65,7 +65,7 @@ dag:
   node_bindings:
     # The bank statement line, from this scenario's own bank CSV fixture.
     csv_split_dinner_30:
-      label: "Triodos {csv1_amount} EUR\n{csv1_date} {csv1_payee}"
+      label: "Triodos {csv1_signed} EUR\n{csv1_date} {csv1_payee}"
     img_split_dinner:
       label: "{image_stem}.jpg"
       desc: "Photo of a {category_leaf} receipt, paid partly {pay_method} and partly {pay_method_2}"

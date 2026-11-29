@@ -1,0 +1,94 @@
+# =============================================================================
+# Session — while answering a receipt's questions: say what it was for, and
+# put a receipt aside for later.
+#
+# One real run of the real program in a real shell (see
+# scenarios/harness/session.py and gifs/automation/session_driver.py).  The
+# golden record, the DAG texts and the video all come from this run.
+#
+# The books (scenarios/sessions/skip_and_tag.py builds them): the
+# card-receipt story's, with its Ekoplaza photo not answered yet, a second
+# photo (the coffee receipt of the cash story) and one event to tag with.
+# The first receipt is answered as the card-receipt story scripts it.
+# =============================================================================
+id: skip_and_tag
+title: "Tag a receipt while answering, and put one aside"
+stories: [US-2b.13, US-2b.14]
+gif_video: l13_skip_and_tag
+demo_dir: 2b_label_skip_and_tag
+terminal: {rows: 46, cols: 120}
+hooks: scenarios.sessions.skip_and_tag
+tui_node: tui_ekoplaza_tagged
+
+root:
+  scenario: US-2b.1
+  files:
+    tags.yaml: |
+      winter-market:
+        description: Three days at the winter market
+        short: market
+        from: 2025-01-14
+        to: 2025-01-16
+
+steps:
+  - id: label
+    node: [img_ekoplaza_card]
+    caption: >-
+      While answering the questions of a receipt, one key opens a small
+      window to say what the purchase was for: here the winter market. The
+      next receipt is put aside for another day; it stays unanswered and
+      comes back the next time.
+    run: "hledger_preprocessor --config config.yaml --tui-label-receipts --skip-ai"
+    tui: true
+    timeout: 400
+    screen:
+      - {stream: "Can you see", timeout: 120}
+      - {key: enter}
+      - {focus: date, node: tui_ekoplaza_tagged}
+      - {pause: 2.0}
+      - {key: alt+t}
+      - {see: "Tags of this receipt"}
+      - {pause: 1.5}
+      - {type: "winter-market"}
+      - {pause: 1.2}
+      - {key: enter}
+      - {see: "Tags (Alt+t): winter-market"}
+      - {pause: 2.0}
+      # The questions were shown again with the tag on top: answer them.
+      - {answers: US-2b.1, first: date}
+      - {stream: "Saved manual label", node: lbl_ekoplaza_tagged}
+      # The second receipt: not now.
+      - {stream: "Can you see", timeout: 120}
+      - {key: enter}
+      - {focus: date, node: nolbl_coffee_skipped}
+      - {pause: 2.0}
+      - {key: alt+s}
+      - {see: "Are you sure"}
+      - {pause: 2.0}
+      - {key: y}
+      - {stream: "Skipped receipt"}
+    expect: ["Saved manual label", "Skipped receipt"]
+    after: 3.0
+
+expect:
+  labels: 1
+  label_tags: ["winter-market"]
+  label_shop: "Ekoplaza"
+  label_amount: "42.17"
+  skipped_photo_has_label: false
+  photos: 2
+
+dag:
+  node_bindings:
+    tui_ekoplaza_tagged:
+      layer: receipt_lbl_tui
+      label: "Answer questions,\nsay what it was for"
+      desc: "While the questions of the receipt are answered, a small window takes what the purchase was for: {label_tags_text}"
+    lbl_ekoplaza_tagged:
+      layer: receipt_lbl_after
+      label: "ekoplaza_card\n{label_amount} EUR, {label_tags_text}"
+      desc: "The answers of the receipt, with what it was for: {label_tags_text}"
+    nolbl_coffee_skipped:
+      layer: receipt_lbl_before
+      label: "coffee receipt\nput aside for later"
+      desc: "A receipt that was skipped: it has no answers and comes back the next time"

@@ -19,7 +19,7 @@
     "tax": "0.87",
     "the_date": "2025-02-10T08:15:00"
   },
-  "fingerprint": "611e119849ab1b6c",
+  "fingerprint": "f0c02c943f1c93bc",
   "gif_video": "2b2_full_path",
   "label": {
     "ai_receipt_categorisation": null,
@@ -72,6 +72,7 @@
               ]
             ]
           },
+          "csv_delimiter": null,
           "date_format": "dmy",
           "decimal_format": "dot",
           "input_csv_filename": "triodos_2025.csv",
@@ -103,6 +104,7 @@
           "csv_column_mapping": {
             "csv_column_mapping": null
           },
+          "csv_delimiter": null,
           "date_format": null,
           "decimal_format": null,
           "input_csv_filename": null,
@@ -133,6 +135,7 @@
       },
       "file_names": {
         "categories_filename": "categories.yaml",
+        "categorisation_rules_filename": "categorisation_rules.yaml",
         "receipt_img": {
           "crop": "_cropped",
           "crop_ext": ".jpg",
@@ -195,6 +198,7 @@
       "shop_account_nr": null
     },
     "subtotal": null,
+    "tags": [],
     "the_date": "2025-02-10T08:15:00",
     "total_tax": 0.87,
     "transaction_hash": null,

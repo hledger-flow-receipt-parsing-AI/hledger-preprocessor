@@ -1,0 +1,22 @@
+{
+  "markers": {
+    "bk_repo": 16.35,
+    "bk_snapshot": 14.09,
+    "img_ekoplaza_card": 1.1,
+    "img_phone_folder": 68.31,
+    "lbl_ekoplaza_card_eur": 1.1,
+    "rs_books": 39.21,
+    "rs_books_work": 53.88,
+    "rs_photos_back": 76.59,
+    "step__backup": 1.1,
+    "step__clone": 33.31,
+    "step__list": 16.35,
+    "step__lose": 26.9,
+    "step__pipeline": 53.88,
+    "step__relink": 68.31,
+    "step__restore": 39.21
+  },
+  "run_fingerprint": "a5168f88e723dbf3",
+  "source": "nodes-only",
+  "total_duration": 79.7
+}

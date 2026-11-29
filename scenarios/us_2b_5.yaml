@@ -16,14 +16,14 @@ fixtures:
     clothing: {store: {}}
     groceries: {ekoplaza: {}}
   starting_journal: |
-    2024/01/01 Opening Balances
-        Assets:Checking          €1000.00
-        Equity:Opening Balances
+    2024/01/01 Opening balances
+        assets:at:triodos:checking          EUR 1000.00
+        equity:opening balances
   bank_csv:
     filename: triodos_2025.csv
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
-      - "01-03-2025,NL79 TRIO 0379 2834 09,-50.00,debit,H&M,NL456,IC,clothing:store,950.00"
+      - "01-03-2025,NL79 TRIO 0379 2834 09,50.00,debit,H&M,NL456,IC,clothing:store,950.00"
   receipt_image_stem: return_item
 
 script:
@@ -66,7 +66,7 @@ dag:
   node_bindings:
     # The bank statement line, from this scenario's own bank CSV fixture.
     csv_return_5000:
-      label: "Triodos {csv1_amount} EUR\n{csv1_date} {csv1_payee}"
+      label: "Triodos {csv1_signed} EUR\n{csv1_date} {csv1_payee}"
     img_return_item:
       label: "{image_stem}.jpg"
       desc: "Photo of a receipt with something bought and something brought back"

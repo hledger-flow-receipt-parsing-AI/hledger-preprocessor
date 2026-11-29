@@ -1,0 +1,30 @@
+{
+  "markers": {
+    "img_ekoplaza_card": 1.11,
+    "lbl_ekoplaza_tagged": 55.71,
+    "nolbl_coffee_skipped": 56.11,
+    "step__label": 1.11,
+    "tui_ekoplaza_tagged": 10.35,
+    "tui_ekoplaza_tagged__add_another": 35.01,
+    "tui_ekoplaza_tagged__address_selector": 36.48,
+    "tui_ekoplaza_tagged__amount": 31.59,
+    "tui_ekoplaza_tagged__bank_account": 28.64,
+    "tui_ekoplaza_tagged__category": 25.12,
+    "tui_ekoplaza_tagged__change": 33.53,
+    "tui_ekoplaza_tagged__currency": 30.17,
+    "tui_ekoplaza_tagged__date": 12.39,
+    "tui_ekoplaza_tagged__done": 54.16,
+    "tui_ekoplaza_tagged__is_withdrawal": 23.38,
+    "tui_ekoplaza_tagged__shop_city": 46.85,
+    "tui_ekoplaza_tagged__shop_country": 49.4,
+    "tui_ekoplaza_tagged__shop_house_nr": 43.17,
+    "tui_ekoplaza_tagged__shop_name": 38.0,
+    "tui_ekoplaza_tagged__shop_street": 40.25,
+    "tui_ekoplaza_tagged__shop_zipcode": 44.76,
+    "tui_ekoplaza_tagged__subtotal": 51.47,
+    "tui_ekoplaza_tagged__total_tax": 52.32
+  },
+  "run_fingerprint": "27d09919c13824bd",
+  "source": "focus",
+  "total_duration": 63.52
+}

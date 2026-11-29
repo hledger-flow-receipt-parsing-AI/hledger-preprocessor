@@ -1,0 +1,134 @@
+# =============================================================================
+# Session — the private AI: learn from receipts answered before, on this
+# computer only; then the next receipt arrives with every answer filled in.
+#
+# One real run of the real program in a real shell (see
+# scenarios/harness/session.py and gifs/automation/session_driver.py).  The
+# golden record, the DAG texts and the video all come from this run.
+#
+# The books (scenarios/sessions/train_and_suggest.py builds them): the
+# card-receipt story's, with its Ekoplaza receipt photo NOT answered yet and
+# a stain over its date, plus 42 invented receipts of four shops that were
+# answered before, as untidy as a real shoebox
+# (scenarios/harness/seed_receipts.py::seed_varied_history).  The real
+# models are therefore right often, not always.  The home folder is the
+# session's own fresh one, so the models are trained from nothing and
+# nothing of the real ~/.hledger-ai is read.
+# =============================================================================
+id: train_and_suggest
+title: "Teach the private AI, then let it fill in a receipt"
+stories: [US-AI.1, US-AI.2, US-2b.6, US-2b.11]
+gif_video: ai1_train_and_suggest
+demo_dir: ai_train_and_suggest
+terminal: {rows: 46, cols: 120}
+hooks: scenarios.sessions.train_and_suggest
+# The labeller's questions in the diagram: its focus markers become
+# tui_ekoplaza_ai__<question> in the sidecar (receipt highlights).
+tui_node: tui_ekoplaza_ai
+
+root:
+  scenario: US-2b.1
+
+steps:
+  - id: train
+    node: [ai_history_receipts]
+    caption: >-
+      The computer learns from the receipts you answered before: it reads
+      each photo and looks at what you filled in for it. Everything happens
+      on this computer; no photo and no amount is sent anywhere. At the end
+      it says how often it was right on receipts it had not seen while
+      learning: often, not always.
+    run: "hledger_preprocessor --config config.yaml --train priors rapidocr-linear"
+    timeout: 900
+    screen:
+      - {stream: "rapidocr-linear: trained", timeout: 900}
+      - {node: ai_models_trained}
+    expect: ["rapidocr-linear: trained"]
+    after: 7.0
+
+  - id: label
+    node: [img_ekoplaza_card, nolbl_ekoplaza_ai]
+    caption: >-
+      A new receipt, with a stain over its date. Every question starts with
+      the computer's guess, and at the side how sure it is. The date it
+      could not read gets no guess: you type it. You read the other guesses
+      and correct the ones that are wrong.
+    run: "hledger_preprocessor --config config.yaml --tui-label-receipts"
+    tui: true
+    timeout: 300
+    screen:
+      - {stream: "Can you see", timeout: 120}
+      - {key: enter}
+      - {focus: date, node: tui_ekoplaza_ai}
+      - {pause: 4.0}
+      # No guess for the date (the stain): it is typed, as the card-receipt
+      # story scripts it.  The next question then has the focus.
+      - {answers: US-2b.1, first: date, until: is_withdrawal}
+      - {pause: 1.2}
+      - {key: enter}
+      - {focus: category}
+      - {pause: 3.0}
+      - {key: enter}
+      - {focus: bank_account}
+      - {pause: 2.5}
+      - {key: enter}
+      - {focus: currency}
+      - {pause: 1.5}
+      - {key: enter}
+      - {focus: amount}
+      - {pause: 3.0}
+      - {key: enter}
+      - {focus: change}
+      - {pause: 1.5}
+      - {key: enter}
+      - {focus: add_another}
+      - {pause: 1.0}
+      - {key: n}
+      - {focus: address_selector}
+      - {pause: 3.0}
+      - {key: enter}
+      - {focus: subtotal}
+      - {pause: 1.5}
+      - {key: enter}
+      - {focus: total_tax}
+      - {pause: 2.0}
+      - {key: enter}
+      - {focus: done}
+      - {pause: 1.5}
+      - {key: enter, node: lbl_ekoplaza_ai}
+    expect: ["Saved manual label"]
+    after: 3.0
+
+expect:
+  receipts_learned_from: 42
+  new_receipt_labelled: true
+  label_date: "2025-01-15T10:30:00"
+  label_category: "groceries:ekoplaza"
+  label_shop: "Ekoplaza"
+  label_account: "triodos"
+  label_amount: "42.17"
+  label_tax: "7.35"
+  corrected_questions: ["date"]
+
+dag:
+  node_bindings:
+    ai_history_receipts:
+      layer: ai_history
+      label: "{receipts_learned_from} receipts\nanswered before"
+      desc: "What the computer learns from: the photos of {receipts_learned_from} receipts and what was filled in for each"
+    ai_models_trained:
+      layer: ai_models
+      label: "Trained here\n{models_count} models"
+      desc: "Trained on this computer only ({models_text}); each was tested on receipts it had not seen while learning, and is right often, not always"
+    nolbl_ekoplaza_ai:
+      layer: receipt_lbl_before
+      label: "ekoplaza_card\n(no answers yet)"
+      desc: "A new receipt photo with a stain over its date: nothing has been answered about it"
+    tui_ekoplaza_ai:
+      layer: receipt_lbl_tui
+      label: "Questions arrive\nwith a guess"
+      desc: "Every question starts with the computer's guess and how sure it is; what it could not read gets no guess"
+    lbl_ekoplaza_ai:
+      layer: receipt_lbl_after
+      label: "ekoplaza_card\n{label_amount} EUR, date typed in"
+      desc: "The answers after reading the guesses: {label_shop}, {label_category}, {label_amount} EUR by card. The date, hidden by a stain, was typed in; the other guesses were right"

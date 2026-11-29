@@ -1,0 +1,155 @@
+# =============================================================================
+# Session — the rules screen: the payments that fit no rule yet are shown in
+# groups (same payee), each with a drafted rule; the local AI guesses a
+# category for the group, and the right category is assigned.
+#
+# One real run of the real program in a real shell (see
+# scenarios/harness/session.py and gifs/automation/session_driver.py).  The
+# golden record, the DAG texts and the video all come from this run.
+#
+# The books: the card-receipt story's, with two months of payments that have
+# a rule already (a supermarket, a coffee house, a phone subscription) and
+# four payments that have none: three at Ekoplaza, one at a bike repair shop.
+# =============================================================================
+id: categorise
+title: "Give every bank payment a rule"
+stories: [US-C.6, US-C.5, US-C.7, US-4.6]
+gif_video: c6_categorise
+demo_dir: c_categorise_transactions
+terminal: {rows: 36, cols: 120}
+hooks: scenarios.sessions.categorise
+
+root:
+  scenario: US-2b.1
+  label_from_run: true
+  demo_rules: false        # Ekoplaza has no rule yet
+  replace_bank_rows: true  # every payment of the statement is listed here
+  bank_rows:
+    - "15-01-2025,NL79 TRIO 0379 2834 09,42.17,debit,Ekoplaza,NL456,IC,pas 12,957.83"
+    - "03-01-2025,NL79 TRIO 0379 2834 09,18.00,debit,Belkom Mobiel,NL101,IC,abonnement januari,939.83"
+    - "06-01-2025,NL79 TRIO 0379 2834 09,23.40,debit,Supermarkt De Hoek,NL202,IC,pas 12,916.43"
+    - "10-01-2025,NL79 TRIO 0379 2834 09,3.20,debit,Koffiehuis De Boon,NL654,IC,pas 12,913.23"
+    - "13-01-2025,NL79 TRIO 0379 2834 09,31.15,debit,Supermarkt De Hoek,NL202,IC,pas 12,882.08"
+    - "20-01-2025,NL79 TRIO 0379 2834 09,12.80,debit,Supermarkt De Hoek,NL202,IC,pas 12,869.28"
+    - "27-01-2025,NL79 TRIO 0379 2834 09,45.05,debit,Supermarkt De Hoek,NL202,IC,pas 12,824.23"
+    - "03-02-2025,NL79 TRIO 0379 2834 09,18.00,debit,Belkom Mobiel,NL101,IC,abonnement februari,806.23"
+    - "07-02-2025,NL79 TRIO 0379 2834 09,2.90,debit,Koffiehuis De Boon,NL654,IC,pas 12,803.33"
+    - "10-02-2025,NL79 TRIO 0379 2834 09,27.60,debit,Supermarkt De Hoek,NL202,IC,pas 12,775.73"
+    - "17-02-2025,NL79 TRIO 0379 2834 09,19.95,debit,Supermarkt De Hoek,NL202,IC,pas 12,755.78"
+    - "21-02-2025,NL79 TRIO 0379 2834 09,3.20,debit,Koffiehuis De Boon,NL654,IC,pas 12,752.58"
+    - "24-02-2025,NL79 TRIO 0379 2834 09,38.20,debit,Supermarkt De Hoek,NL202,IC,pas 12,714.38"
+    - "01-03-2025,NL79 TRIO 0379 2834 09,18.30,debit,Ekoplaza,NL456,IC,pas 12,696.08"
+    - "03-03-2025,NL79 TRIO 0379 2834 09,35.00,debit,Fietsenmaker Spaak,NL321,IC,band en ketting,661.08"
+    - "08-03-2025,NL79 TRIO 0379 2834 09,27.95,debit,Ekoplaza,NL456,IC,pas 12,633.13"
+  rules:
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Supermarkt De Hoek"}]
+      target: "groceries:supermarket"
+      source: manual
+      created: "2026-01-01"
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Koffiehuis De Boon"}]
+      target: "food:coffee"
+      source: manual
+      created: "2026-01-01"
+    - direction: debit
+      match: [{field: payee, op: contains, value: "Belkom Mobiel"}]
+      target: "abonnement:monthly:phone"
+      source: manual
+      created: "2026-01-01"
+
+steps:
+  - id: train
+    caption: >-
+      The AI on your own computer first learns from the payments you gave a
+      category before.
+    run: "hledger_preprocessor --config config.yaml --train csv-linear"
+    timeout: 600
+    after: 2.5
+
+  - id: check_before
+    node: [csv_ekoplaza_4217_jan15, csv_ekoplaza_mar, csv_fietsenmaker_mar03]
+    caption: >-
+      The check goes through every payment in the bank statement. Four of
+      them fit no rule yet, so the program does not know what they were for.
+    run: "hledger_preprocessor --config config.yaml --check-categorisation"
+    exit: nonzero
+    expect: ["Ekoplaza", "Fietsenmaker Spaak"]
+    after: 2.5
+
+  - id: categorise
+    node: [rules_screen]
+    caption: >-
+      The payments without a rule come in groups: here everything paid to
+      Ekoplaza is one group, with the rule that will recognise the next
+      payment there. The AI guesses a category for the group; you assign
+      the right one once, here groceries at Ekoplaza, and it holds for
+      every later payment of the group.
+    run: "hledger_preprocessor --config config.yaml --categorise-transactions"
+    tui: top
+    screen:
+      - {see: "Ekoplaza", timeout: 90}
+      - {see: "3 uncategorised row(s)"}
+      - {see: "AI suggestions"}
+      - {pause: 3.5}
+      - {type: "groceries:e"}
+      - {pause: 1.0}
+      - {key: tab}
+      - {see: "Category: groceries:ekoplaza"}
+      - {pause: 1.5}
+      - {key: enter, node: rule_ekoplaza}
+      - {see: "Fietsenmaker Spaak"}
+      - {see: "1 uncategorised row(s)"}
+      - {pause: 2.5}
+      - {type: "repairs:bike"}
+      - {pause: 1.2}
+      - {key: enter, node: rule_fietsenmaker}
+    expect: ["2 rule(s) added"]
+    after: 2.0
+
+  - id: check_after
+    node: [rules_one_each]
+    caption: >-
+      The same check again: every payment now fits exactly one rule. The
+      order of the rules never matters.
+    run: "hledger_preprocessor --config config.yaml --check-categorisation"
+    expect: ["exactly one rule"]
+    after: 2.5
+
+expect:
+  rules_added: 2
+  rule_1_shop: "Ekoplaza"
+  rule_1_category: "groceries:ekoplaza"
+  rule_2_shop: "Fietsenmaker Spaak"
+  rule_2_category: "repairs:bike"
+  uncategorised_before: 4
+  groups_before: 2
+  ai_guess_group_1: "groceries:supermarket"
+  learned_from_payments: 12
+
+dag:
+  node_bindings:
+    csv_ekoplaza_mar:
+      layer: csv_txn
+      label: "Triodos {row14_signed}, {row16_signed}\n{row14_payee}"
+      desc: "Two more card payments at {row14_payee} ({row14_date} and {row16_date}); no rule knows the shop yet"
+    csv_fietsenmaker_mar03:
+      layer: csv_txn
+      label: "Triodos {row15_signed} EUR\n{row15_date} {row15_payee}"
+      desc: "A card payment at {row15_payee}; no rule knows the shop yet"
+    rules_screen:
+      layer: rules_tui
+      label: "Rules screen\n{uncategorised_before} payments, no rule"
+      desc: "The payments that fit no rule, in {groups_before} groups (same payee), each with a drafted rule and a category the AI guesses"
+    rule_ekoplaza:
+      layer: cat_rules
+      label: "{rule_1_shop}\n→ {rule_1_category_leaf}"
+      desc: "The group is every payment whose {rule_1_field} {rule_1_op} '{rule_1_shop}'; the AI guessed {ai_guess_group_1}, the category assigned on the screen is {rule_1_category}"
+    rule_fietsenmaker:
+      layer: cat_rules
+      label: "{rule_2_shop}\n→ {rule_2_category_leaf}"
+      desc: "Rule made on the rules screen: {rule_2_field} {rule_2_op} '{rule_2_shop}' is booked as {rule_2_category}"
+    rules_one_each:
+      layer: rule_check
+      label: "Every payment\nexactly one rule"
+      desc: "The check after: with all {rules_total} rules, every payment fits exactly one, whatever their order"

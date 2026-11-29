@@ -16,15 +16,15 @@ fixtures:
   categories:
     groceries: {ekoplaza: {}, supermarket: {}}
   starting_journal: |
-    2024/01/01 Opening Balances
-        Assets:Checking          €1000.00
-        Equity:Opening Balances
+    2024/01/01 Opening balances
+        assets:at:triodos:checking          EUR 1000.00
+        equity:opening balances
   bank_csv:
     filename: triodos_2025.csv
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
-      - "02-01-2025,NL79 TRIO 0379 2834 09,-5.00,debit,Bakkerij,NL789,IC,bread,995.00"
-      - "18-01-2025,NL79 TRIO 0379 2834 09,-42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,957.83"
+      - "02-01-2025,NL79 TRIO 0379 2834 09,5.00,debit,Bakkerij,NL789,IC,bread,995.00"
+      - "18-01-2025,NL79 TRIO 0379 2834 09,42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,957.83"
     # The 3-day posting delay is the point of this story.
     expect_mismatch: true
   receipt_image_stem: ekoplaza_card
@@ -74,7 +74,7 @@ dag:
   node_bindings:
     # The bank statement line, from this scenario's own bank CSV fixture.
     csv_ekoplaza_4217_jan18:
-      label: "Triodos {csv2_amount} EUR\n{csv2_date} {csv2_payee}"
+      label: "Triodos {csv2_signed} EUR\n{csv2_date} {csv2_payee}"
 
 recording:
   demo_dir: 2b_label_receipt_mismatch

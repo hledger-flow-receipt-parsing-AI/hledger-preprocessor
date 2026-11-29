@@ -14,14 +14,31 @@
 #   6. categories            - categories.yaml variants
 #   7. matching_cfg          - matching algorithm parameters
 #   8. start_journal         - opening-balance journals
-#   9. csv_txn               - bank CSV transaction rows
-#  10. receipt_img            - receipt photographs
-#  11. receipt_lbl_before     - receipt has no label yet
-#  12. receipt_lbl_tui        - label receipt in TUI based on image
-#  13. receipt_lbl_after      - receipt label output JSON
-#  14. matching_out           - matching algorithm outcomes
-#  15. journal_out            - hledger journal postings
-#  16. visualization          - Sankey / Treemap visualisations
+#   9. tag_defs              - events and projects (tags.yaml)
+#  10. csv_txn               - bank CSV transaction rows
+#  11. rules_tui             - the rules screen (--categorise-transactions)
+#  12. cat_rules             - categorisation rules (categorisation_rules.yaml)
+#  13. rule_check            - every payment fits exactly one rule
+#  14. receipt_img            - receipt photographs
+#  15. ai_history            - receipts answered before (what the AI learns from)
+#  16. ai_models             - models trained on this computer
+#  17. receipt_lbl_before     - receipt has no label yet
+#  18. receipt_lbl_tui        - label receipt in TUI based on image
+#  19. receipt_lbl_after      - receipt label output JSON
+#  20. matching_out           - matching algorithm outcomes
+#  21. tags                  - purchases in events, tagged, followable or not
+#  22. journal_out            - hledger journal postings
+#  23. visualization          - Sankey / Treemap visualisations, reports
+#  24. backup                - encrypted snapshot of the finance root
+#  25. backup_repo           - the repository several people push to
+#  26. restore               - the books back on a new computer
+#  27. relink                - the receipt photos found again by their hash
+#
+# The order of the layers in the picture is LAYER_ORDER in
+# generate_userstory_artifacts.py.  Nodes marked "(derived)" get their label
+# and desc from a real run: userstory_dag_derived.yaml overlays them (see
+# scenarios/harness/derive_dag.py and the node_bindings of each scenario or
+# session manifest), so the text here is only what that run said last.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -219,6 +236,15 @@ layers:
           - {id: opening_usd, label: "Opening balance USD"}
           - {id: opening_btc, label: "Opening balance BTC"}
 
+  # --- Events and projects a purchase can belong to (tags.yaml) ---
+  - name: tag_defs
+    label: "Events and Projects"
+    nodes:
+      - id: tag_events_file
+        label: "winter-market\n2025-01-14 to 2025-01-16"
+        desc: "(derived) Events and projects are described once: an event has days, a project has none"
+        used_by: [demo]
+
   - name: csv_txn
     label: "Bank CSV Transactions"
     nodes:
@@ -299,6 +325,63 @@ layers:
         desc: "Monthly rent from ING savings"
         used_by: [test]
 
+      - id: csv_voorbeeld_winkel_feb
+        label: "Triodos -9.99, -4.50\nVoorbeeld Winkel"
+        desc: "(derived) Two card payments at Voorbeeld Winkel, booked by their rule"
+        used_by: [demo]
+
+      - id: csv_ekoplaza_mar
+        label: "Triodos -18.30, -27.95\nEkoplaza"
+        desc: "(derived) Two more card payments at Ekoplaza; no rule knows the shop yet"
+        used_by: [demo]
+
+      - id: csv_fietsenmaker_mar03
+        label: "Triodos -35.00 EUR\n2025-03-03 Fietsenmaker Spaak"
+        desc: "(derived) A card payment at Fietsenmaker Spaak; no rule knows the shop yet"
+        used_by: [demo]
+
+      - id: csv_koffiehuis_640_jan16
+        label: "Triodos -6.40 EUR\n2025-01-16 Koffiehuis"
+        desc: "(derived) A card payment at Koffiehuis De Boon, without a receipt"
+        used_by: [demo]
+
+  # --- The rules screen: payments that fit no rule, shop by shop ---
+  - name: rules_tui
+    label: "Rules Screen"
+    nodes:
+      - id: rules_screen
+        label: "Rules screen\n3 payments, no rule"
+        desc: "(derived) The payments that fit no rule, shop by shop, each with a rule already drafted"
+        used_by: [demo]
+
+  # --- Categorisation rules: one rule per payment, in any order ---
+  - name: cat_rules
+    label: "Categorisation Rules"
+    nodes:
+      - id: rule_ekoplaza
+        label: "Ekoplaza\ngroceries:ekoplaza"
+        desc: "(derived) The group is every payment to Ekoplaza; the AI guessed a category, the category assigned on the rules screen is groceries:ekoplaza"
+        used_by: [test, demo]
+
+      - id: rule_voorbeeld_winkel
+        label: "Voorbeeld Winkel\n→ supermarket"
+        desc: "Rule: a payment whose payee holds 'Voorbeeld Winkel' is booked as groceries:supermarket"
+        used_by: [demo]
+
+      - id: rule_fietsenmaker
+        label: "Fietsenmaker Spaak\nrepairs:bike"
+        desc: "(derived) Rule made on the rules screen"
+        used_by: [demo]
+
+  # --- The check: every payment fits exactly one rule ---
+  - name: rule_check
+    label: "Rule Check"
+    nodes:
+      - id: rules_one_each
+        label: "Every payment\nexactly one rule"
+        desc: "(derived) With all rules, every payment fits exactly one, whatever their order"
+        used_by: [demo]
+
   - name: receipt_img
     label: "Receipt Images"
     nodes:
@@ -366,6 +449,29 @@ layers:
         label: "bookshop.jpg"
         desc: "Receipt with ambiguous DD-MM date"
         used_by: [test]
+
+      - id: img_phone_folder
+        label: "Phone folder\n4 files"
+        desc: "(derived) The phone's own folder: the receipt photo under the phone's name, between other pictures and a video"
+        used_by: [demo]
+
+  # --- What the local AI learns from: receipts answered before ---
+  - name: ai_history
+    label: "Receipts Answered Before"
+    nodes:
+      - id: ai_history_receipts
+        label: "16 receipts\nanswered before"
+        desc: "(derived) The photos of receipts answered before and what was filled in for each"
+        used_by: [demo]
+
+  # --- Models trained on this computer only ---
+  - name: ai_models
+    label: "Private AI"
+    nodes:
+      - id: ai_models_trained
+        label: "Trained here\n2 models"
+        desc: "(derived) Trained on this computer only; each was tested on receipts it had not seen while learning"
+        used_by: [demo]
 
   - name: receipt_lbl_before
     label: "No label exists yet"
@@ -439,6 +545,16 @@ layers:
         label: "salary_credit\n(no label)"
         desc: "No receipt label JSON exists yet for salary"
         used_by: [test]
+
+      - id: nolbl_ekoplaza_ai
+        label: "ekoplaza_card\n(no answers yet)"
+        desc: "(derived) A new receipt photo: nothing has been answered about it"
+        used_by: [demo]
+
+      - id: nolbl_coffee_skipped
+        label: "coffee receipt\nput aside for later"
+        desc: "(derived) A receipt that was skipped: it has no answers and comes back the next time"
+        used_by: [demo]
 
   - name: receipt_lbl_tui
     label: "Label receipt in TUI"
@@ -591,6 +707,16 @@ layers:
         desc: "Label salary credit via TUI"
         used_by: [test]
 
+      - id: tui_ekoplaza_ai
+        label: "Questions arrive\nfilled in"
+        desc: "(derived) Every question already holds the computer's best guess, with the other candidates beside it"
+        used_by: [demo]
+
+      - id: tui_ekoplaza_tagged
+        label: "Answer questions,\nsay what it was for"
+        desc: "(derived) While the questions of the receipt are answered, a small window takes what the purchase was for"
+        used_by: [demo]
+
   - name: receipt_lbl_after
     label: "Receipt label output JSON"
     nodes:
@@ -678,6 +804,16 @@ layers:
         used_by: [test]
         components: *lbl_components
 
+      - id: lbl_ekoplaza_ai
+        label: "ekoplaza_card\n42.17 EUR, confirmed"
+        desc: "(derived) The answers as confirmed; none had to be typed"
+        used_by: [demo]
+
+      - id: lbl_ekoplaza_tagged
+        label: "ekoplaza_card\n42.17 EUR, winter-market"
+        desc: "(derived) The answers of the receipt, with what it was for"
+        used_by: [demo]
+
   - name: matching_out
     label: "Matching Outcome"
     nodes:
@@ -750,6 +886,20 @@ layers:
         label: "CLASSIFY\nrule/AI based"
         desc: "CSV transaction classified without receipt"
         used_by: [test]
+
+  # --- Purchases put in an event, tagged, or marked as followable or not ---
+  - name: tags
+    label: "Tagged Purchases"
+    nodes:
+      - id: tag_event_winter_market
+        label: "In winter-market:\nreceipt and coffee"
+        desc: "(derived) Purchases that fall in the days of an event are put in it with one key"
+        used_by: [demo]
+
+      - id: tag_bank_row_bike
+        label: "Bike repair: 3 tags,\nnot seen by others"
+        desc: "(derived) A bank payment with tags of its own, marked as a payment others cannot follow"
+        used_by: [demo]
 
   - name: journal_out
     label: "Journal Output"
@@ -844,6 +994,26 @@ layers:
         desc: "Rent paid from ING savings"
         used_by: [test]
 
+      - id: jrnl_groceries_supermarket
+        label: "Expenses:Groceries:\nSupermarket 14.49 EUR"
+        desc: "(derived) Both payments at Voorbeeld Winkel, booked by their rule as groceries"
+        used_by: [demo]
+
+      - id: jrnl_repairs_bike_spaak
+        label: "Expenses:Repairs:\nBike 35.00 EUR"
+        desc: "(derived) The payment at Fietsenmaker Spaak, booked by its rule as a bike repair"
+        used_by: [demo]
+
+      - id: jrnl_bank_after
+        label: "Bank account\n908.34 EUR left"
+        desc: "(derived) The other side of every entry: what left the bank account"
+        used_by: [demo]
+
+      - id: jrnl_tagged_entries
+        label: "Entries carry\nwhat they were for"
+        desc: "(derived) The books name the event or project of every tagged purchase"
+        used_by: [demo]
+
   - name: visualization
     label: "Visualisation"
     nodes:
@@ -862,6 +1032,52 @@ layers:
         components:
           - {id: expense_breakdown, label: "Expense breakdown"}
           - {id: dash_dashboard, label: "Interactive dashboard"}
+
+      - id: viz_tag_total
+        label: "winter-market\n48.57 EUR in all"
+        desc: "(derived) hledger adds up every purchase of an event, whatever its kind of spending"
+        used_by: [demo]
+
+  # --- One encrypted snapshot of the finance root ---
+  - name: backup
+    label: "Encrypted Backup"
+    nodes:
+      - id: bk_snapshot
+        label: "Locked snapshot\n7 files inside"
+        desc: "(derived) One encrypted file with the settings, the bank statement, the rules and the answers about each receipt; the photos are only listed, each with its fingerprint"
+        used_by: [demo]
+
+  # --- The private repository several people push to ---
+  - name: backup_repo
+    label: "Backup Repository"
+    nodes:
+      - id: bk_repo
+        label: "Backup repository\n2 people, 3 versions"
+        desc: "(derived) A private repository several people push to; without a passphrase only names, times and sizes can be read"
+        used_by: [demo]
+
+  # --- The books back on a new computer ---
+  - name: restore
+    label: "Restored Books"
+    nodes:
+      - id: rs_books
+        label: "Books restored\n3 stand-in photos"
+        desc: "(derived) The files are back where they were; each photo is a small stand-in picture that knows the fingerprint of the photo it waits for"
+        used_by: [demo]
+
+      - id: rs_books_work
+        label: "Bookkeeping runs\nwithout the photos"
+        desc: "(derived) Answered receipts need no photo: the pipeline builds the accounts from the answers"
+        used_by: [demo]
+
+  # --- The receipt photos found again by their fingerprint ---
+  - name: relink
+    label: "Photos Found Again"
+    nodes:
+      - id: rs_photos_back
+        label: "3 photos back: 1 found,\n2 made again"
+        desc: "(derived) The original was recognised by its fingerprint; the turned and the cut-out version were made again from it"
+        used_by: [demo]
 
 # -----------------------------------------------------------------------------
 # Edges — directed connections between layers (shared by all stories)
@@ -1192,6 +1408,12 @@ stories:
         previously labelled receipts or classified transactions.
       - >-
         The new category appears in the TUI labeller and the rule-based classifier.
+      - >-
+        A category can also be made without opening the file: from the
+        category list while labelling ("+ new category...", US-2b.17), from
+        the category tree of the categorisation screen (US-C.6) and from the
+        category window of the tag backlog (US-T.6). Each writes it to
+        `categories.yaml`.
     no_dag_reason: >-
       Schema evolution concern — no data flows through layers; it modifies an
       existing config file in-place.
@@ -1299,9 +1521,53 @@ stories:
         The user can go back to the previous image to re-do it.
       - >-
         Already-processed images are skipped (metadata file exists).
+      - >-
+        One window stays open for the whole batch and keeps the place and size
+        the user gave it; only the image in it changes.
+      - >-
+        Before the first window is needed, a check says how to repair a set-up
+        that cannot open one (a headless OpenCV build, no display) instead of
+        crashing halfway through the batch.
     no_dag_reason: >-
       UI workflow orchestration — sequences rotate/crop operations; no new
       data flows between DAG layers.
+
+  - id: US-2a.4
+    title: "Group several photos of one receipt"
+    section: "Step 2a: Receipt Image Processing"
+    status: null
+    as_a: >-
+      user who photographed a long receipt in two parts, or took the same photo
+      twice
+    i_want: >-
+      say which photos belong to the same receipt before I label them
+    so_that: >-
+      one receipt gets one label, however many photos I took of it.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --group-receipts` (on its own, or together with
+        `--tui-label-receipts`) groups the photos that have no label yet;
+        photos that have a label are left out.
+      - >-
+        Byte-identical photos (same SHA-256) are put in one group without
+        asking.
+      - >-
+        The other photos are shown two at a time in one window, the first
+        photo of the current group beside the next photo: `n` starts a new
+        receipt, `g` adds the photo to the current group, `p` adds it and
+        makes it the first photo of the group, `x` leaves the photo out, `q`
+        or `Esc` stops.
+      - >-
+        The grouping is saved after every answer (`image_grouping.json`), so
+        stopping halfway loses nothing; `--regroup` asks again when a saved
+        grouping exists.
+      - >-
+        The first photo of a group is the one that is cropped and shown while
+        labelling; the label lists every photo of the group
+        (`raw_img_filepaths`).
+    no_dag_reason: >-
+      Preparation step — it decides which photos are one receipt; the receipt
+      then follows the same path as in US-2b.1.
 
 
   # =========================================================================
@@ -1495,23 +1761,55 @@ stories:
     as_a: >-
       user who wants to speed up receipt entry
     i_want: >-
-      see AI-predicted values (date, category, amount) from the Donut model
-      displayed as suggestions in the TUI
+      see, for the question I am on, the values that models trained on my own
+      earlier labels (hledger-ai, US-AI.1) read from the receipt photo, ranked
+      in the "AI suggestions" panel of the TUI
     so_that: >-
-      I can accept a suggestion with `Alt+U` instead of typing every field manually.
+      I can take a suggestion with one key instead of typing every field manually.
     acceptance_criteria:
       - >-
-        The AI suggestions box shows up to 3 predictions with confidence scores.
+        The "AI suggestions" panel lists up to five candidates for the focused
+        question, best first, each with its confidence and the key that takes
+        it: `Alt+a` the first, `Alt+b` the second, up to `Alt+e` (`Alt+u` also
+        takes the first).
       - >-
-        Pressing `Alt+U` applies the top AI suggestion to the current field.
+        Confidence is shown in that panel only, never behind the choices of a
+        list; a plain digit still answers a multiple-choice question with the
+        choice of that number.
+      - >-
+        Before any answer the suggestions come from the photo alone; every
+        answer the user confirms re-ranks the suggestions of the questions
+        that follow (the category narrows down the shop, the shop the payment
+        account).
+      - >-
+        A suggestion never replaces a value the user typed or confirmed.
+      - >-
+        An empty suggestion means "leave this question empty" (most receipts
+        print no subtotal); the panel calls it "nothing".
       - >-
         Pressing `Ctrl+U` applies the top history suggestion (from previously entered
         values).
       - >-
         Tab auto-completes if there is exactly one matching suggestion.
-    no_dag_reason: >-
-      TUI enhancement — AI suggestions are shown in the labelling UI; the
-      data path is the same as the parent labelling story.
+      - >-
+        `--skip-ai` labels without suggestions (saves power and start-up
+        time); without trained models the panel stays empty and labelling
+        works as before.
+    label: "AI suggestions"
+    colour: "#8E24AA"
+    pattern: solid
+    data_use: demo
+    receipt_image: "ekoplaza_card_stained.png"
+    captions_from: US-2b.1
+    gif_video: ai1_train_and_suggest
+    video_start: step__label
+    paths:
+      - [ai_history_receipts, ai_models_trained, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+      - [img_ekoplaza_card, nolbl_ekoplaza_ai, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+    demo_paths:
+      - [ai_history_receipts, ai_models_trained, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+      - [img_ekoplaza_card, nolbl_ekoplaza_ai, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+    segment_nodes: [ai_models_trained, tui_ekoplaza_ai, lbl_ekoplaza_ai]
 
   - id: US-2b.7
     title: "Edit an existing receipt label"
@@ -1526,12 +1824,17 @@ stories:
       I can correct a single field without re-entering everything.
     acceptance_criteria:
       - >-
-        Running `--edit-receipt` loads the existing receipt JSON and pre-fills all TUI
-        fields.
+        Running `hledger_preprocessor --edit-receipt` lists the labelled
+        receipts (date, total, photo) to choose from; `--edit-receipt PHOTO`
+        opens the receipt of that photo at once, without the list.
       - >-
-        Only changed fields are updated in the saved JSON.
+        The existing receipt JSON is loaded and pre-fills all TUI fields; AI
+        suggestions never replace those answers.
       - >-
-        The old receipt label is replaced (not duplicated).
+        The label file is written again only when something was changed, in
+        the same place: the old receipt label is replaced (not duplicated).
+      - >-
+        The tag backlog opens the receipt of a line this way (US-T.7).
     no_dag_reason: >-
       TUI enhancement — edits an existing receipt label in-place; the data
       path is the same as the original labelling story.
@@ -1549,13 +1852,19 @@ stories:
       I can process a large backlog of receipts quickly.
     acceptance_criteria:
       - >-
-        The Donut model (or a finetuned variant) extracts date, shop, items, amounts,
-        and tax from the image.
+        A model that runs on my own computer extracts date, shop, items,
+        amounts, and tax from the image.
       - >-
-        The AI output is converted into a `Receipt` object.
+        The AI output is converted into a `Receipt` object that the pipeline
+        books like a manual label.
       - >-
-        A confidence threshold determines whether the result is auto-saved or flagged
-        for human review.
+        A confidence threshold (`ai: auto_accept_threshold`) determines whether
+        the result is auto-saved or flagged for human review.
+      - >-
+        A first step exists today: `hledger_preprocessor --make-ai-labels`
+        sends every receipt image to a vision model served by a local Ollama
+        and writes what it read to `<image>_ai_label.json`. These drafts are
+        not yet turned into the receipt labels the pipeline books.
     no_dag_reason: >-
       Not yet implemented — once built, the data path will mirror US-2b.1
       but with AI-generated labels instead of manual entry.
@@ -1656,6 +1965,276 @@ stories:
     demo_paths:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, start_2024_1000eur, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, out_tui_widen_date, lbl_ekoplaza_card_eur]
     segment_nodes: [match_default, csv_ekoplaza_4217_jan18, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_tui_widen_date]
+
+  - id: US-2b.11
+    title: "Every question starts with the AI's best guess"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user whose trained models are right most of the time
+    i_want: >-
+      have every question of a receipt start with its best suggestion filled
+      in
+    so_that: >-
+      I only correct the guesses that are wrong and move past the others with
+      Enter, instead of approving each value.
+    acceptance_criteria:
+      - >-
+        Every question the models have a suggestion for starts with the best
+        suggestion it can take (a choice that is in the list, an existing
+        category, a valid amount or date).
+      - >-
+        `Enter` moves on and confirms the guess; the first key typed on a
+        guess replaces it (typing `2` on a prefilled choice `1` gives 2, not
+        12).
+      - >-
+        A guess the user has not touched follows the re-ranking after each
+        confirmed answer (US-2b.6); what the user typed or picked is never
+        replaced, nor is the label of a receipt that is opened again
+        (US-2b.7).
+      - >-
+        Moving back to an earlier question confirms nothing.
+      - >-
+        An optional amount can be guessed as "nothing": the subtotal stays
+        empty when the models expect none, and moving past it empty counts as
+        an answer.
+      - >-
+        The confidence of a guess and the alternatives stay in the "AI
+        suggestions" panel.
+    label: "Best guess filled in"
+    colour: "#AB47BC"
+    pattern: dashed
+    data_use: demo
+    receipt_image: "ekoplaza_card_stained.png"
+    captions_from: US-2b.1
+    gif_video: ai1_train_and_suggest
+    video_start: step__label
+    paths:
+      - [ai_history_receipts, ai_models_trained, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+      - [img_ekoplaza_card, nolbl_ekoplaza_ai, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+    demo_paths:
+      - [ai_history_receipts, ai_models_trained, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+      - [img_ekoplaza_card, nolbl_ekoplaza_ai, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+    segment_nodes: [nolbl_ekoplaza_ai, tui_ekoplaza_ai, lbl_ekoplaza_ai]
+
+  - id: US-2b.12
+    title: "See on the photo where a suggestion comes from"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user who wants to check an AI suggestion at a glance
+    i_want: >-
+      see thin light-green boxes on the receipt photo around the printed text
+      behind the first suggestion of the question I am on
+    so_that: >-
+      I see where a value was read, or what made the model choose it, without
+      searching the receipt.
+    acceptance_criteria:
+      - >-
+        For an amount, a date or a time the boxes are around every printed
+        line that shows the suggested value.
+      - >-
+        For a category, payment account, currency or shop the boxes are around
+        the (at most three) pieces of text that pushed the model most towards
+        its answer.
+      - >-
+        The boxes follow the focus: another question shows its own boxes.
+      - >-
+        `Alt+h` turns the boxes off and on while labelling;
+        `--no-receipt-highlights` starts without them.
+      - >-
+        A question whose answer is the same in all labels (one currency) shows
+        no boxes.
+    no_dag_reason: >-
+      TUI enhancement — boxes drawn on the photo preview; nothing is saved,
+      the data path is the same as US-2b.1.
+
+  - id: US-2b.13
+    title: "Skip a receipt for now"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user labelling a batch who meets a receipt I cannot fill in right now
+    i_want: >-
+      skip it with one key
+    so_that: >-
+      I go on with the next receipt and the skipped one comes back the next
+      time I label.
+    acceptance_criteria:
+      - >-
+        `Alt+s`, or a click on "[ Skip receipt: Alt+s ]" at the top right,
+        opens a red dialog "Skip this receipt?".
+      - >-
+        "No" has the focus, so an `Enter` by accident skips nothing; `y`
+        skips, `n` or `Esc` goes back to the questions, which keep their
+        answers.
+      - >-
+        A skipped receipt gets no label and the answers given for it are not
+        kept; labelling goes on with the next receipt.
+      - >-
+        The receipt is offered again the next time receipts are labelled.
+      - >-
+        Skipping is offered only while receipts are labelled one after the
+        other, not while a single receipt is edited (US-2b.7).
+    label: "Put a receipt aside"
+    colour: "#6D4C41"
+    pattern: dotted
+    data_use: demo
+    gif_video: l13_skip_and_tag
+    paths:
+      - [img_ekoplaza_card, nolbl_coffee_skipped]
+    demo_paths:
+      - [img_ekoplaza_card, nolbl_coffee_skipped]
+    segment_nodes: [nolbl_coffee_skipped]
+
+  - id: US-2b.14
+    title: "Tag a receipt while labelling"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user who buys things for an event or a project (a week by the sea, a
+      garden shed) across many categories
+    i_want: >-
+      give the receipt I am labelling one or more tags
+    so_that: >-
+      the journal can later add up what the event or the project cost
+      (US-T.5).
+    acceptance_criteria:
+      - >-
+        `Alt+t` opens a small tag editor at any question. Tags are not a
+        question of their own, so a receipt without tags takes no extra key.
+      - >-
+        The editor offers the tags of `tags.yaml` (US-T.1) and the tags used
+        on earlier receipts; events whose days hold the receipt's date come
+        first.
+      - >-
+        `Tab` completes the tag being typed, `Enter` keeps the tags, `Esc`
+        cancels.
+      - >-
+        The tags of the receipt stay in sight at the top right
+        ("Tags (Alt+t): seaside-trip").
+      - >-
+        The words `traceable` and `untraceable` say whether others can see the
+        receipt's payments (US-T.4).
+      - >-
+        The tags are saved in the receipt's label (`tags`).
+    label: "Tag while answering"
+    colour: "#A1887F"
+    pattern: solid
+    data_use: demo
+    receipt_image: "ekoplaza_card.png"
+    captions_from: US-2b.1
+    gif_video: l13_skip_and_tag
+    paths:
+      - [tag_events_file, tui_ekoplaza_tagged, lbl_ekoplaza_tagged]
+      - [img_ekoplaza_card, tui_ekoplaza_tagged, lbl_ekoplaza_tagged]
+    demo_paths:
+      - [img_ekoplaza_card, tui_ekoplaza_tagged, lbl_ekoplaza_tagged]
+    segment_nodes: [tui_ekoplaza_tagged, lbl_ekoplaza_tagged]
+
+  - id: US-2b.15
+    title: "Find the shop's address by typing a few letters"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user whose list of known shop addresses has grown past a hundred entries
+    i_want: >-
+      type a few letters of the shop in the address list, and get suggestions
+      when I have to enter a new address by hand
+    so_that: >-
+      I see at once whether the shop is known, and a new shop takes a few keys
+      instead of six typed fields.
+    acceptance_criteria:
+      - >-
+        In "Select Shop Address", typed letters keep only the addresses that
+        contain them ("bio" keeps every address with "bio" in it); `*` stands
+        for anything ("bio*xz"); upper and lower case and accents do not
+        matter.
+      - >-
+        `Backspace` takes a letter back and `Esc` clears the letters; "manual
+        address" always stays in the list as the way out.
+      - >-
+        Digits never filter: a number still selects the choice with that
+        number in the full list.
+      - >-
+        A shop entered by hand on one receipt is in the address list of the
+        next receipt of the same run.
+      - >-
+        After "manual address", the name, street, house number, zipcode, city
+        and country each get suggestions read from the receipt, and the usual
+        city and country of a shop; the addresses of known shops are not
+        offered there.
+    no_dag_reason: >-
+      TUI enhancement — it changes how the shop is chosen, not what is saved;
+      the data path is the same as US-2b.1.
+
+  - id: US-2b.16
+    title: "Set aside a receipt that is not mine"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user who finds a receipt among my photos that somebody else paid, so no
+      payment of mine matches it
+    i_want: >-
+      say "This receipt is not mine" in the menu that appears when no bank
+      payment matches
+    so_that: >-
+      it leaves my bookkeeping without being thrown away: its photos and the
+      answers given so far stay available as training data.
+    acceptance_criteria:
+      - >-
+        The inline matching menu of the labeller (US-2b.10) offers "6. This
+        receipt is not mine (move it to the training dataset)".
+      - >-
+        The files that would move are listed first; only an explicit yes moves
+        them, a no keeps the questions and their answers.
+      - >-
+        The original, rotated and cropped photos, their processing metadata
+        and any label move to `receipt_training_dataset/<image name>/` in the
+        finance root, next to the answers typed so far (`partial_label.json`)
+        and a record of where each file came from (`moved_from.json`).
+      - >-
+        Files are moved, never deleted; a move that fails is undone.
+      - >-
+        Labelling goes on with the next receipt.
+      - >-
+        The later matching step (Step 3) does not offer this option: it cannot
+        abandon a receipt that is labelled already.
+    no_dag_reason: >-
+      The receipt leaves the bookkeeping — it is moved to the training
+      dataset and none of its data flows on.
+
+  - id: US-2b.17
+    title: "Pick the category from a list that filters while typing"
+    section: "Step 2b: Receipt Labelling"
+    status: null
+    as_a: >-
+      user with hundreds of categories and sub-categories
+    i_want: >-
+      type part of a category and pick it from a list under the field
+    so_that: >-
+      I find the category in a few keys, and a typo can never become a new
+      category by accident.
+    acceptance_criteria:
+      - >-
+        Typing in the "Bookkeeping expense category" question filters the
+        categories of `categories.yaml`; a list under the field shows the
+        matches and how many of all categories they are.
+      - >-
+        `Up`/`Down` highlight a match, `Enter` takes it and moves on, `Tab`
+        puts it in the field, `Esc` closes the list.
+      - >-
+        The field accepts only a category that exists: with any other text it
+        turns red and stays on the question.
+      - >-
+        "+ new category..." at the top of the list opens the screen where a
+        category is made on purpose (US-1b.2).
+      - >-
+        While the field is empty no row is highlighted, so an `Enter` by
+        accident picks nothing.
+    no_dag_reason: >-
+      TUI enhancement — it changes how the category is chosen, not what is
+      saved; the data path is the same as US-2b.1.
 
 
   # =========================================================================
@@ -2129,29 +2708,45 @@ stories:
   # =========================================================================
   - id: US-4.1
     title: "Run the full pipeline end-to-end"
-    gif_video: 4_run_pipeline_dracula
+    gif_video: p1_run_pipeline
     section: "Step 4: Pipeline Execution"
     status: null
     as_a: >-
       user who has configured accounts, defined categories, labelled receipts, and
       matched them to CSV transactions
     i_want: >-
-      run `./start.sh` and have the entire pipeline execute: validate config,
-      preprocess CSVs, run hledger-flow import, consolidate journals, and generate
-      plots
+      run `hledger_preprocessor --run-pipeline --config config.yaml` and have
+      the entire pipeline execute: validate config, check the categorisation,
+      match transactions, preprocess CSVs and receipts, run hledger-flow
+      import, consolidate journals, and generate the balance report and plots
     so_that: >-
       I get a complete `all-years.journal` and financial visualisations with a
       single command.
     acceptance_criteria:
       - >-
-        `start.sh` exits 0 on success.
+        `hledger_preprocessor --run-pipeline` exits 0 on success; it replaces
+        the former `start.sh` shell script.
+      - >-
+        The working directory is cleared and rebuilt on every run; the import
+        folders and the `.rules` file of every CSV account are written by the
+        pipeline itself.
+      - >-
+        The run stops before the import when a bank transaction has no
+        categorisation rule, or several (US-4.6), and says how to open the
+        categorisation screen (US-C.6).
       - >-
         `all-years.journal` includes all bank transactions and receipt-based
         transactions.
       - >-
         The starting position journal (`start_journal_filepath`) is included.
       - >-
+        The balance report (`hledger bal -X EUR`) of the journal is printed.
+      - >-
         Plot SVGs are generated in the output directory.
+      - >-
+        `--non-interactive` skips the steps that ask questions (linking
+        receipts by hand, matching cross-currency transfers between own
+        accounts), for tests and CI.
     label: "Full pipeline"
     colour: "#3F51B5"
     pattern: bold
@@ -2159,8 +2754,14 @@ stories:
     paths:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_auto_1hit, jrnl_groceries_ekoplaza, viz_sankey]
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_auto_1hit, jrnl_groceries_ekoplaza, viz_treemap]
+      - [csv_voorbeeld_winkel_feb, rule_voorbeeld_winkel, jrnl_groceries_supermarket]
+      - [csv_fietsenmaker_mar03, rule_fietsenmaker, jrnl_repairs_bike_spaak]
+      - [start_2024_1000eur, jrnl_bank_after]
     demo_paths:
-      - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_auto_1hit, jrnl_groceries_ekoplaza, viz_sankey]
+      - [csv_ekoplaza_4217_jan15, lbl_ekoplaza_card_eur, jrnl_groceries_ekoplaza]
+      - [csv_voorbeeld_winkel_feb, jrnl_groceries_supermarket]
+      - [csv_fietsenmaker_mar03, jrnl_repairs_bike_spaak]
+      - [jrnl_bank_after]
     segment_nodes: [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan15, img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur, out_auto_1hit, jrnl_groceries_ekoplaza, viz_sankey, viz_treemap]
 
   - id: US-4.2
@@ -2204,6 +2805,9 @@ stories:
       - >-
         The rules file includes categorisation logic (if rule-based classification is
         enabled).
+      - >-
+        `--run-pipeline` writes the `.rules` file of every CSV account itself,
+        so a new account needs no separate step.
     no_dag_reason: >-
       Setup utility — generates .rules files from config; produces a
       side-artifact, not data that flows through the main DAG layers.
@@ -2269,7 +2873,7 @@ stories:
     section: "Step 4: Pipeline Execution"
     status: null
     as_a: >-
-      user running `./start.sh`
+      user running the pipeline (`--run-pipeline`)
     i_want: >-
       uncategorised bank CSV transactions to be detected and reported
       immediately — before the interactive matching step — via a dedicated
@@ -2279,31 +2883,43 @@ stories:
       to discover a categorisation error afterwards.
     acceptance_criteria:
       - >-
-        `start.sh` calls `hledger_preprocessor --check-categorisation` right
-        after config validation, before `--match-transactions`.
+        `--run-pipeline` runs the check right after config validation, before
+        transaction matching; `hledger_preprocessor --check-categorisation`
+        runs the same check on its own.
       - >-
         The check loads all bank CSV transactions and runs the rule-based
         classifier on each one (dry-run — no file output).
       - >-
-        If any transaction raises `UncategorisedTransactionError`, the check
-        collects ALL such errors and prints them as a single summary, then
-        exits non-zero.
+        If any transaction matches no rule (`UncategorisedTransactionError`)
+        or several rules (`MultipleMatchError`, US-C.5), the check collects
+        ALL such errors and prints them as a single summary, then exits
+        non-zero.
       - >-
         Receipt-based `AccountTransaction`s are NOT checked (their category
         comes from the TUI label and is always present).
       - >-
         The check is fast: it only loads CSVs and runs classification — no
         file I/O or directory creation.
-    no_dag_reason: >-
-      Pre-flight validation step — the data path mirrors US-C.1 but without
-      any output; it is a guard gate that runs before US-4.1.
+    label: "Payments without a rule"
+    colour: "#5C6BC0"
+    pattern: dotted
+    data_use: demo
+    gif_video: c6_categorise
+    video_start: step__check_before
+    paths:
+      - [csv_ekoplaza_mar, rules_screen]
+      - [csv_fietsenmaker_mar03, rules_screen]
+    demo_paths:
+      - [csv_ekoplaza_mar, rules_screen]
+      - [csv_fietsenmaker_mar03, rules_screen]
+    segment_nodes: [csv_ekoplaza_mar, csv_fietsenmaker_mar03, rules_screen]
 
   - id: US-4.7
     title: "Report unmatched transactions before interactive matching"
     section: "Step 4: Pipeline Execution"
     status: null
     as_a: >-
-      user running `./start.sh`
+      user running the pipeline (`--run-pipeline`)
     i_want: >-
       a clear summary of which receipt transactions are still unlinked to
       their CSV counterpart — shown immediately before the interactive
@@ -2316,8 +2932,9 @@ stories:
       if the missing counterpart might be there.
     acceptance_criteria:
       - >-
-        `start.sh` calls `hledger_preprocessor --check-matching` right after
-        `--check-categorisation`, before `--match-transactions`.
+        `--run-pipeline` runs the check right after the categorisation check
+        (US-4.6), before transaction matching; `hledger_preprocessor
+        --check-matching` runs the same check on its own.
       - >-
         The check loads all labelled receipts and all bank CSV transactions,
         then reports which receipt AccountTransactions have no linked CSV
@@ -2679,6 +3296,70 @@ stories:
     no_dag_reason: >-
       UI presentation feature on the Plotly chart layer; no data-flow change.
 
+  - id: US-5.12
+    title: "See what each event or project cost"
+    section: "Step 5: Visualisation"
+    status: null
+    as_a: >-
+      user who tagged purchases with events and projects (US-T.3)
+    i_want: >-
+      see a chart with the total cost per tag, and narrow the whole dashboard
+      down to one tag
+    so_that: >-
+      I see what the week by the sea or the garden shed cost, and where that
+      money went.
+    acceptance_criteria:
+      - >-
+        The dashboard shows a "Cost per tag" bar chart with one bar per tag of
+        the journal.
+      - >-
+        A click on a bar, or the "Tag" dropdown at the top right, makes every
+        chart show only the transactions with that tag; "All transactions"
+        shows everything again.
+      - >-
+        Tags come from the journal (US-T.5); a tag that has `rules` in
+        `tags.yaml` also counts every transaction that matches a rule (for
+        example every payment from one account during the days of an event).
+      - >-
+        In the drill-down (US-5.8), "Stack" piles the transactions of every
+        week or month into one column, keeping the zoom.
+    no_dag_reason: >-
+      Filtering and presentation on the dashboard; the underlying data path is
+      the same as US-5.3.
+
+  - id: US-5.13
+    title: "Show only what others can see"
+    section: "Step 5: Visualisation"
+    status: null
+    as_a: >-
+      user who wants to know how much of my spending leaves a trail
+    i_want: >-
+      switch the whole dashboard between all transactions, the traceable ones
+      and the untraceable ones
+    so_that: >-
+      I see which part of my money others (a bank, a card issuer, an exchange)
+      can follow.
+    acceptance_criteria:
+      - >-
+        A "Seen by others" switch at the top right has three settings: Both,
+        Traceable and Untraceable; every chart then shows only those
+        transactions.
+      - >-
+        A transaction is traceable when one of its accounts is: by default the
+        accounts that come from a bank CSV. `traceability.yaml` in the finance
+        root can say it per account, also for a period, and for single
+        transactions (US-T.4).
+      - >-
+        What was said for a receipt or a line of the tag backlog
+        (`traceable:yes` or `traceable:no` in the journal) wins over the
+        account rules.
+      - >-
+        The switch works together with the tag selection (US-5.12) and in the
+        drill-down.
+    no_dag_reason: >-
+      Filtering and presentation on the dashboard; the underlying data path is
+      the same as US-5.3.
+
 
   # =========================================================================
   # Transaction Classification
@@ -2696,14 +3377,19 @@ stories:
       recurring transactions are automatically categorised without AI.
     acceptance_criteria:
       - >-
-        Rule-based classification checks transaction description, other_party_name,
-        and amount.
+        Rule-based classification checks the payee, description, counter
+        account, own account, amount and date of a transaction.
       - >-
-        Classification is case-insensitive.
+        Classification is case-insensitive unless a condition says otherwise.
       - >-
-        Multiple rules can match (first match wins or most specific match wins).
+        Rules are data (`categorisation_rules.yaml` in the finance root), never
+        Python.
       - >-
-        Uncategorised transactions prompt the user for manual classification.
+        Every transaction must satisfy exactly one rule; the order of the rules
+        never matters (US-C.5).
+      - >-
+        Uncategorised transactions are categorised on the categorisation
+        screen (US-C.6).
     label: "Rule-based classification"
     colour: "#009688"
     pattern: solid
@@ -2712,79 +3398,1052 @@ stories:
       - [acct_triodos_csv, acct_eur_wallet, dirp_default, fnames_default, catcfg_default, malgo_default, cat_basic, match_default, start_2024_1000eur, csv_ekoplaza_4217_jan15, out_csv_only_classify, jrnl_groceries_ekoplaza]
     segment_nodes: [csv_ekoplaza_4217_jan15, out_csv_only_classify]
 
+  - id: US-C.5
+    title: "One rule per transaction, in any order"
+    section: "Transaction Classification"
+    status: null
+    as_a: >-
+      user with hundreds of categorisation rules
+    i_want: >-
+      have every bank transaction satisfy exactly one rule, whatever the order
+      of the rules
+    so_that: >-
+      a transaction never changes category because a rule moved, and an
+      ambiguity is an error I see instead of a silent first-match.
+    acceptance_criteria:
+      - >-
+        All rules are evaluated on every transaction; a transaction matching no
+        rule raises `UncategorisedTransactionError`, one matching several
+        raises `MultipleMatchError` naming the rules (issue #25).
+      - >-
+        Two rules with the same category still count as a conflict.
+      - >-
+        `--check-categorisation` and the pipeline pre-flight report both kinds
+        for every row of every CSV.
+      - >-
+        A rule can carry `unless` groups: it does not fire when such a group
+        holds completely, which is how one rule is made to win over a broader
+        one.
+      - >-
+        An old `private_logic.py` converts into the rules file with every
+        classification kept (the converter verifies it row by row).
+    label: "One rule per payment"
+    colour: "#00695C"
+    pattern: dashed
+    data_use: demo
+    gif_video: c6_categorise
+    video_start: step__check_after
+    paths:
+      - [csv_ekoplaza_4217_jan15, rule_ekoplaza, rules_one_each]
+      - [csv_ekoplaza_mar, rule_ekoplaza, rules_one_each]
+      - [csv_fietsenmaker_mar03, rule_fietsenmaker, rules_one_each]
+    demo_paths:
+      - [csv_ekoplaza_4217_jan15, rule_ekoplaza, rules_one_each]
+      - [csv_ekoplaza_mar, rule_ekoplaza, rules_one_each]
+      - [csv_fietsenmaker_mar03, rule_fietsenmaker, rules_one_each]
+    segment_nodes: [rule_ekoplaza, rule_fietsenmaker, rules_one_each]
+
+  - id: US-C.6
+    title: "Categorise uncategorised transactions on a screen of their own"
+    section: "Transaction Classification"
+    status: null
+    as_a: >-
+      user with uncategorised bank transactions
+    i_want: >-
+      go through them on one screen, group by group (same payee, else
+      description, else counter account), each with a draft rule and a
+      category field
+    so_that: >-
+      one Enter per group adds a rule and I never write Python.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --categorise-transactions` (`-q`) opens the
+        screen; largest groups first.
+      - >-
+        The draft rule is probed against every row of the root while typing; a
+        draft that also matches a row another rule covers cannot be saved as it
+        is: `Alt+w` narrows those rules with an `unless` so the draft wins,
+        `Alt+y` gives the draft the `unless` so it yields.
+      - >-
+        Categories are chosen from `categories.yaml` with filtering; `Tab`
+        completes the typed text to what the matching categories share (then
+        walks the matches); the category tree (`Alt+n`) creates new ones.
+      - >-
+        Each saved rule is written to `categorisation_rules.yaml` at once;
+        `Esc` quits at any time.
+      - >-
+        The best AI suggestion is prefilled when a model is trained (US-C.2);
+        `Alt+a`, `Alt+b`, ... take the first, second, ... suggestion.
+      - >-
+        `Alt+f` and `Alt+o` change the field and the kind of comparison of the
+        draft; `Alt+s` skips a group (it comes back at the end), `Alt+p` goes
+        back to the previous group.
+    label: "Rules screen"
+    colour: "#00897B"
+    pattern: solid
+    data_use: demo
+    gif_video: c6_categorise
+    video_start: step__check_before
+    paths:
+      - [csv_ekoplaza_4217_jan15, rules_screen, rule_ekoplaza, rules_one_each]
+      - [csv_ekoplaza_mar, rules_screen, rule_ekoplaza, rules_one_each]
+      - [csv_fietsenmaker_mar03, rules_screen, rule_fietsenmaker, rules_one_each]
+    demo_paths:
+      - [csv_ekoplaza_4217_jan15, rules_screen, rule_ekoplaza, rules_one_each]
+      - [csv_ekoplaza_mar, rules_screen, rule_ekoplaza, rules_one_each]
+      - [csv_fietsenmaker_mar03, rules_screen, rule_fietsenmaker, rules_one_each]
+    segment_nodes: [rules_screen, rule_ekoplaza, rule_fietsenmaker, rules_one_each]
+
+  - id: US-C.7
+    title: "A local model drafts the rules of a new CSV"
+    section: "Transaction Classification"
+    status: null
+    as_a: >-
+      user starting the bookkeeping of a new account or finance root
+    i_want: >-
+      have a locally trained model propose the category of every uncategorised
+      group, and let a root without rules borrow the model of my own root
+    so_that: >-
+      categorising a new CSV is confirming drafts instead of deciding from
+      scratch.
+    acceptance_criteria:
+      - >-
+        `csv-linear` is part of hledger-ai's catalogue, `--train`, `--status`,
+        `--models` and dataset registry, and runs on any laptop (no GPU, no
+        network).
+      - >-
+        `draft_rules()` turns every uncategorised group into a rule with the
+        model's ranked categories and the probe result against the store.
+      - >-
+        `ai: transaction_model_root` in `config.yaml` makes a root use another
+        root's model.
+      - >-
+        The AI column of the preprocessed CSVs holds the model's top category.
+    label: "The AI guesses the category"
+    colour: "#26A69A"
+    pattern: dotted
+    data_use: demo
+    gif_video: c6_categorise
+    paths:
+      - [csv_ekoplaza_mar, rules_screen, rule_ekoplaza]
+    demo_paths:
+      - [csv_ekoplaza_mar, rules_screen, rule_ekoplaza]
+    segment_nodes: [rules_screen, rule_ekoplaza]
+
+  - id: US-C.8
+    title: "Split a group of payments that needs more than one rule"
+    section: "Transaction Classification"
+    status: null
+    as_a: >-
+      user whose bank lists unlike payments under one name (two cards of the
+      same card company, a payment service that many shops use)
+    i_want: >-
+      break such a group into parts on the categorisation screen and give each
+      part its own category
+    so_that: >-
+      I do not have to rewrite the draft rule by hand to tell the payments
+      apart.
+    acceptance_criteria:
+      - >-
+        `Alt+x` on the categorisation screen (US-C.6) splits the current
+        group: first by a word that only some of its rows share; pressed
+        again, into one part per transaction; pressed again, back into the
+        whole group.
+      - >-
+        Each part shows its own extra conditions under the draft rule; saving
+        it adds a rule that takes exactly that part.
+      - >-
+        After a part is saved, the screen stays on what is left of the group,
+        split the same way.
+      - >-
+        The rules stay one rule per transaction (US-C.5): the rule of a part
+        never takes the rows of the other parts.
+    no_dag_reason: >-
+      Screen for making rules — the parts become rules of their own; the data
+      path is then the same as US-C.1.
+
   - id: US-C.2
     title: "Classify transactions using a self-hosted AI"
     section: "Transaction Classification"
-    status: "NOT YET IMPLEMENTED"
+    status: null
     as_a: >-
       user who wants AI-assisted classification without sending data to the cloud
     i_want: >-
-      use a locally-hosted LLM (e.g. GPT4All) to suggest categories for bank CSV
-      transactions
+      use a model that runs on my own computer to suggest categories for bank
+      CSV transactions
     so_that: >-
       my financial data stays private while still getting smart suggestions.
     acceptance_criteria:
       - >-
-        The AI model runs locally (no network calls).
+        The AI model (`csv-linear`, hledger-ai) runs locally: no network
+        calls, no GPU.
       - >-
-        AI suggestions are stored alongside rule-based classifications in the
-        `ProcessedTransaction`.
+        Its top category is stored alongside the rule-based classification, in
+        the AI column of the preprocessed CSVs.
       - >-
-        The user can accept or override AI suggestions.
+        The user can accept or override AI suggestions: on the categorisation
+        screen (US-C.6) the best one is prefilled and the next ones are one
+        key away.
+      - >-
+        Only a rule decides what the journal books: the AI never categorises
+        a transaction by itself.
+      - >-
+        Without hledger-ai or without a trained model, classification is
+        rule-based only, as before.
       - >-
         Multiple AI models can be configured and compared.
+        *[NOT YET IMPLEMENTED]*
     no_dag_reason: >-
-      Not yet implemented — once built, the data path will mirror US-C.1
-      but with an AI model replacing the rule-based classifier.
+      The model only proposes, a rule still decides — the data path is the
+      same as US-C.1.
 
   - id: US-C.3
     title: "Train a classification model on my own categorised data"
     section: "Transaction Classification"
-    status: "NOT YET IMPLEMENTED"
+    status: null
     as_a: >-
       user who has manually categorised hundreds of transactions over time
     i_want: >-
-      use my categorised transaction history as training data for a custom finetuned
-      classification model
+      use my categorised transaction history as training data for a
+      classification model of my own
     so_that: >-
       the AI suggestions become increasingly accurate for my personal spending
       patterns.
     acceptance_criteria:
       - >-
-        A training dataset is generated from previously classified transactions.
+        A training dataset is generated from previously classified
+        transactions (every bank row the rule store categorises, label = its
+        rule's target).
       - >-
-        The finetuned model is stored locally.
+        The model (`csv-linear`, hledger-ai) is stored locally in the root's
+        private AI folder (US-AI.3).
       - >-
-        The model can be retrained as more data accumulates.
+        `--train` retrains when the rules or rows changed (dataset hash) and
+        does nothing otherwise.
       - >-
-        Performance metrics (accuracy, precision, recall per category) are reported.
+        Accuracy on unseen transactions is measured on time-ordered folds
+        against the most-frequent-category baseline and shown by `--status`
+        (US-AI.2).
     no_dag_reason: >-
-      Not yet implemented — training pipeline; produces a model artifact
-      rather than data flowing through the transaction DAG layers.
+      Training step — it produces a model, not data that flows through the
+      transaction DAG layers.
 
   - id: US-C.4
     title: "Classify receipt images by category using AI"
     section: "Transaction Classification"
-    status: "NOT YET IMPLEMENTED"
+    status: null
     as_a: >-
-      user who wants receipts auto-categorised from the image alone (without reading
-      the text)
+      user who wants receipts auto-categorised from the photo
     i_want: >-
-      use an image classification model that predicts the receipt category (e.g.
-      "groceries", "repairs") from the photo
+      use a model that predicts the receipt category (e.g. "groceries",
+      "repairs") from the photo
     so_that: >-
       the category field is pre-filled before I start manual labelling.
     acceptance_criteria:
       - >-
-        The model takes a receipt image and returns a category prediction with
-        confidence score.
+        The model takes the receipt image (the text an OCR engine reads from
+        it) and returns ranked categories, each with a confidence.
       - >-
-        The prediction is shown as an AI suggestion in the labelling TUI.
+        The best one is filled in on the category question and the others are
+        shown as AI suggestions in the labelling TUI (US-2b.6, US-2b.11).
       - >-
-        The model runs locally (self-hosted).
+        The model runs locally (self-hosted) and is trained on my own labelled
+        receipts (US-AI.1).
+      - >-
+        It is used only when it beats always guessing the most frequent
+        category on receipts it has not seen (US-AI.2).
+      - >-
+        The category is predicted from the picture alone, without reading its
+        text. *[NOT YET IMPLEMENTED]*
     no_dag_reason: >-
-      Not yet implemented — image classification step; once built, the path
-      will add a classification node between receipt_img and receipt_lbl_before layers.
+      The category suggestion is shown in the labelling UI; the data path is
+      the same as US-2b.1.
+
+
+  # =========================================================================
+  # Private AI
+  # =========================================================================
+  - id: US-AI.1
+    title: "Train suggestion models on my own labelled receipts"
+    section: "Private AI"
+    status: null
+    as_a: >-
+      user who has labelled a number of receipts by hand
+    i_want: >-
+      train the suggestion models on my own labels with one command
+    so_that: >-
+      the next receipts start with suggestions that know my shops, my
+      categories and my accounts.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --train --config config.yaml` trains every model
+        that is out of date, and does nothing for a model whose labels,
+        version and settings did not change.
+      - >-
+        `--train <names>` limits training to the named models (e.g.
+        `rapidocr-linear`) and strategies (e.g. `ST-1`); `--force-retrain`
+        trains even when a model is up to date.
+      - >-
+        Each kind of suggestion uses the cheapest model that is good enough:
+        frequency tables built from the labels (seconds) or small classifiers
+        trained on a CPU (minutes); fine-tuned models are optional.
+      - >-
+        The same command trains the bank transaction model `csv-linear` from
+        the categorisation rules (US-C.3).
+      - >-
+        Training prints, per model, how often it was right on receipts it was
+        not trained on (US-AI.2).
+      - >-
+        Photos that are placeholders of a restored backup are left out, and
+        the command says how many there are (US-B.4).
+    label: "Train the private AI"
+    colour: "#5E35B1"
+    pattern: bold
+    data_use: demo
+    gif_video: ai1_train_and_suggest
+    paths:
+      - [ai_history_receipts, ai_models_trained]
+    demo_paths:
+      - [ai_history_receipts, ai_models_trained]
+    segment_nodes: [ai_history_receipts, ai_models_trained]
+
+  - id: US-AI.2
+    title: "See how well each model does before trusting it"
+    section: "Private AI"
+    status: null
+    as_a: >-
+      user who wants to know whether a suggestion model is any good
+    i_want: >-
+      see, per model and per kind of suggestion, how often it was right on
+      receipts it had never seen
+    so_that: >-
+      I know what to expect, and a model that is no better than a simple guess
+      is not used at all.
+    acceptance_criteria:
+      - >-
+        Accuracy is measured on receipts that are newer than every receipt the
+        model was trained on (time-ordered folds, four by default).
+      - >-
+        Every result is compared with a baseline: the most frequent value. A
+        model that does not beat it is not used for that field.
+      - >-
+        An empty subtotal counts as the answer "nothing", for the model and
+        for the baseline alike, so the numbers are honest for questions that
+        are often left empty.
+      - >-
+        `python -m hledger_ai --config config.yaml --status` shows a table
+        with the models as rows and the kinds of suggestion as columns: how
+        far training is, how many receipts were read, and the accuracy on
+        unseen receipts (`--once` prints it once).
+      - >-
+        `python -m hledger_ai --config config.yaml --models` lists every model
+        with what it needs (memory, disk, a GPU or not) next to what this
+        computer has; `--select` picks the models to use.
+    label: "How well each model does"
+    colour: "#7E57C2"
+    pattern: dashed
+    data_use: demo
+    gif_video: ai1_train_and_suggest
+    paths:
+      - [ai_history_receipts, ai_models_trained]
+    demo_paths:
+      - [ai_history_receipts, ai_models_trained]
+    segment_nodes: [ai_models_trained]
+
+  - id: US-AI.3
+    title: "The models stay on my computer, one set per finance root"
+    section: "Private AI"
+    status: null
+    as_a: >-
+      privacy-conscious user, possibly keeping more than one set of books
+    i_want: >-
+      keep the models, what they read from my photos and my corrections on my
+      own computer, apart for each finance root
+    so_that: >-
+      nothing learned from my receipts leaves the machine or leaks into
+      another set of books.
+    acceptance_criteria:
+      - >-
+        All training and suggesting runs locally; a model runtime that is not
+        on this machine is refused.
+      - >-
+        Each finance root has its own folder
+        `~/.hledger-ai/<root name>-<hash of its path>/` with its models, the
+        text read from its photos, the history of its datasets and its
+        corrections; the folder is readable by its owner only.
+      - >-
+        A demo or test root therefore never loads models trained on real
+        receipts.
+      - >-
+        A dataset with private labels is marked private (orange in
+        `--status`) and a model trained on it is never exported;
+        `--public-only` trains on the public dataset alone.
+      - >-
+        A root can borrow the bank transaction model of another root on the
+        same machine (`ai: transaction_model_root`, US-C.7).
+      - >-
+        The trained models are not in a backup (US-B.1): `--train` makes them
+        again.
+    no_dag_reason: >-
+      Cross-cutting constraint on where the models live; no distinct data-flow
+      path of its own.
+
+  - id: US-AI.4
+    title: "My corrections make the next training better"
+    section: "Private AI"
+    status: null
+    as_a: >-
+      user who corrects a wrong suggestion while labelling
+    i_want: >-
+      have every correction remembered and used at the next training
+    so_that: >-
+      the models learn most from the receipts they got wrong.
+    acceptance_criteria:
+      - >-
+        When a receipt is finished, every first suggestion the user did not
+        keep is logged with the suggested and the accepted value
+        (`corrections.jsonl` in the AI folder of the finance root, US-AI.3).
+      - >-
+        At the next `--train` (US-AI.1), receipts with a logged correction
+        weigh more than the others.
+      - >-
+        Emptying a guessed optional amount (a subtotal the receipt does not
+        print) is logged as a correction too.
+    no_dag_reason: >-
+      Feedback for training — the corrected answers themselves are in the
+      receipt label, whose data path is the same as US-2b.1.
+
+  - id: US-AI.5
+    title: "Read new receipts in the background, only on mains power"
+    section: "Private AI"
+    status: null
+    as_a: >-
+      user who adds new receipt photos on a laptop
+    i_want: >-
+      have the slow reading of new photos done ahead of labelling, in the
+      background, without draining the battery
+    so_that: >-
+      suggestions are ready the moment I start labelling, and the laptop stays
+      usable meanwhile.
+    acceptance_criteria:
+      - >-
+        `python -m hledger_ai --config config.yaml --infer` reads the photos
+        of the receipts that have no label yet and keeps what it read, so the
+        labeller does not have to wait for it.
+      - >-
+        It waits while the laptop runs on battery (`--on-battery` reads
+        anyway) and runs at the lowest priority.
+      - >-
+        A photo that was read is never read again, so the job can be stopped,
+        or the machine rebooted, at any time.
+      - >-
+        `--install-service` writes systemd user units that train and read
+        after every boot and every six hours; switching them on is left to
+        the user.
+      - >-
+        Placeholder photos of a restored backup are skipped (US-B.4).
+    no_dag_reason: >-
+      Background preparation — it fills a cache for the suggestions of
+      US-2b.6; no bookkeeping data flows through it.
+
+
+  # =========================================================================
+  # Tags and Traceability
+  # =========================================================================
+  - id: US-T.1
+    title: "Describe events and projects"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user who wants to know what a holiday or a building project cost, across
+      all categories
+    i_want: >-
+      describe each event and project once, with a name and, for an event, its
+      first and last day
+    so_that: >-
+      the program can offer the right tag at the right moment and draw an
+      event over its days.
+    acceptance_criteria:
+      - >-
+        `tags.yaml` in the finance root holds one entry per tag; every key is
+        optional: `description`, `short` (a short name), `from` and `to` (the
+        days of an event).
+      - >-
+        A tag with days is an event; one without is a project or any other
+        tag.
+      - >-
+        Tags are lower case with `-` between the words; whatever is typed is
+        brought to that form ("Seaside trip" becomes `seaside-trip`).
+      - >-
+        The screens keep the file up too: an event or tag made in the tag
+        backlog (US-T.3) is added to it, keeping what the file holds, comments
+        included.
+      - >-
+        A tag may carry `rules` (for example an account between two dates):
+        the dashboard counts the transactions that match as well (US-5.12).
+      - >-
+        The words `traceable` and `untraceable` are reserved (US-T.4).
+    label: "Events and projects"
+    colour: "#F9A825"
+    pattern: solid
+    data_use: demo
+    gif_video: t2_tag_backlog
+    paths:
+      - [tag_events_file, tag_event_winter_market]
+    demo_paths:
+      - [tag_events_file, tag_event_winter_market]
+    segment_nodes: [tag_events_file]
+
+  - id: US-T.2
+    title: "Go through everything that is labelled already"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user with years of labelled receipts and categorised bank payments that
+      have no tags yet
+    i_want: >-
+      go through every purchase in one list, oldest first, where one key puts
+      a line in an event, tags it or marks it
+    so_that: >-
+      I can catch up on tags and events without opening receipts one by one.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --tag-backlog --config config.yaml` opens the
+        screen: the column names, the list and one line of keys, nothing else.
+      - >-
+        One line per purchase: a receipt, a bank row, or a receipt paid by
+        card together with its bank row (found by account, day and amount), so
+        a purchase is tagged once.
+      - >-
+        A line reads: date, event, bookkeeping category, tags, amount, then an
+        icon each for "comes from a bank statement", "others can see it" and
+        "has a receipt photo", then the description.
+      - >-
+        `e` event (US-T.3), `t` tags, `f` followable (US-T.4), `c` category
+        (US-T.6), `r` edit the receipt (US-T.7), `Enter` shows the receipt
+        photo, `q` quits.
+      - >-
+        `t` opens a window with "new tag" and the known tags with how many
+        lines have each; typing filters them, `Enter` puts the tag on the line
+        or takes it off, `Delete` twice deletes a tag everywhere.
+      - >-
+        `Ctrl+F` searches the selected column in a bar above the list (`*`
+        stands for anything, several words must all match); `Alt+Left/Right`
+        select a column and `Shift+Left/Right` make it narrower or wider,
+        which is remembered.
+      - >-
+        Every change is written when it is made: the tags of a receipt into
+        its label, those of a bank row without receipt into
+        `transaction_tags.yaml` in the finance root.
+    label: "Tag backlog"
+    colour: "#F57F17"
+    pattern: bold
+    data_use: demo
+    gif_video: t2_tag_backlog
+    paths:
+      - [csv_ekoplaza_4217_jan15, lbl_ekoplaza_card_eur, tag_event_winter_market]
+      - [csv_koffiehuis_640_jan16, tag_event_winter_market]
+      - [csv_fietsenmaker_mar03, tag_bank_row_bike]
+    demo_paths:
+      - [csv_ekoplaza_4217_jan15, lbl_ekoplaza_card_eur, tag_event_winter_market]
+      - [csv_koffiehuis_640_jan16, tag_event_winter_market]
+      - [csv_fietsenmaker_mar03, tag_bank_row_bike]
+    segment_nodes: [tag_event_winter_market, tag_bank_row_bike]
+
+  - id: US-T.3
+    title: "Put purchases in an event"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user back from a week away, with its receipts and card payments spread
+      over the list
+    i_want: >-
+      put each purchase of the trip in the trip's event with two keys, and
+      make the event on the spot when it does not exist yet
+    so_that: >-
+      the event holds everything it cost, also what was bought before or after
+      its days.
+    acceptance_criteria:
+      - >-
+        Each event of `tags.yaml` is drawn as a bar over the lines of its
+        days, with its name; a line that is in the event has a short twig to
+        the bar.
+      - >-
+        `e` opens a window with the events whose days hold the line's date on
+        top, then "new event", then the other events: `e` `Enter` puts the
+        line in the event of its days.
+      - >-
+        `e` on a line that is in an event takes it out again.
+      - >-
+        "New event" asks a name and the first and last day (they start as the
+        line's date) in a form under the list, adds the event to `tags.yaml`
+        and puts the line in it; while the form is open the list can still be
+        scrolled, to look up the last purchase of the event.
+      - >-
+        A line can be put in an event whatever its date; outside the event's
+        days it shows the twig and the event's name.
+      - >-
+        From that window an event can be given another name or other days (its
+        lines follow) or be deleted (its lines are taken out of it).
+    label: "Purchases in an event"
+    colour: "#FBC02D"
+    pattern: dashed
+    data_use: demo
+    gif_video: t2_tag_backlog
+    paths:
+      - [tag_events_file, tag_event_winter_market]
+      - [csv_koffiehuis_640_jan16, tag_event_winter_market]
+    demo_paths:
+      - [tag_events_file, tag_event_winter_market]
+      - [csv_koffiehuis_640_jan16, tag_event_winter_market]
+    segment_nodes: [tag_events_file, tag_event_winter_market]
+
+  - id: US-T.4
+    title: "Say whether others can see a payment"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user who wants to know which part of my spending a bank, a card issuer
+      or an insurer could follow
+    i_want: >-
+      mark each purchase as followable or not, starting from sensible defaults
+    so_that: >-
+      I can look at the traceable and the untraceable part of my spending
+      separately (US-5.13).
+    acceptance_criteria:
+      - >-
+        By default a payment from an account with a bank CSV is followable and
+        a cash payment is not.
+      - >-
+        `f` in the tag backlog (US-T.2) turns the mark of a line on or off; an
+        eye on the line shows what holds for it.
+      - >-
+        While labelling, the tags `traceable` and `untraceable` (US-2b.14) say
+        it for one receipt.
+      - >-
+        `traceability.yaml` in the finance root can say it per account, also
+        for a period (a later rule wins), and for single transactions (these
+        win over everything).
+      - >-
+        A receipt paid partly by card and partly in cash counts as followable:
+        the card payment ties the purchase to me.
+      - >-
+        In the journal, what was said for a receipt or a line becomes the tag
+        `traceable:yes` or `traceable:no`.
+    label: "Seen by others or not"
+    colour: "#AFB42B"
+    pattern: dotted
+    data_use: demo
+    gif_video: t2_tag_backlog
+    paths:
+      - [csv_fietsenmaker_mar03, tag_bank_row_bike]
+    demo_paths:
+      - [csv_fietsenmaker_mar03, tag_bank_row_bike]
+    segment_nodes: [tag_bank_row_bike]
+
+  - id: US-T.5
+    title: "Tags reach the journal and the reports"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user who tagged receipts and bank payments
+    i_want: >-
+      find the tags in the hledger journal after the next pipeline run
+    so_that: >-
+      hledger and the dashboard can add up what each event or project cost.
+    acceptance_criteria:
+      - >-
+        A tagged purchase carries hledger tags in its journal entry
+        (`; garden-shed:, seaside-trip:`), so `hledger bal tag:garden-shed`
+        shows what the project cost.
+      - >-
+        The tags of a receipt paid by card reach the bank row of that payment:
+        the row of the same account, day and amount, when no other row or
+        receipt shares them.
+      - >-
+        The tags of bank rows without a receipt come from
+        `transaction_tags.yaml`.
+      - >-
+        An event is stored and booked like a tag.
+      - >-
+        `traceable:yes` or `traceable:no` goes along when it was said for the
+        purchase (US-T.4).
+      - >-
+        Two photos of one receipt that were labelled separately are booked
+        once.
+    label: "Tags in the books"
+    colour: "#827717"
+    pattern: solid
+    data_use: demo
+    gif_video: t2_tag_backlog
+    video_start: step__pipeline
+    paths:
+      - [tag_event_winter_market, jrnl_tagged_entries, viz_tag_total]
+      - [tag_bank_row_bike, jrnl_tagged_entries]
+    demo_paths:
+      - [tag_event_winter_market, jrnl_tagged_entries, viz_tag_total]
+      - [tag_bank_row_bike, jrnl_tagged_entries]
+    segment_nodes: [jrnl_tagged_entries, viz_tag_total]
+
+  - id: US-T.6
+    title: "Change a category from the backlog"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user who sees a wrongly categorised line while going through the backlog
+    i_want: >-
+      give the line another bookkeeping category right there
+    so_that: >-
+      I do not have to leave the list, find the rule or the receipt, and come
+      back.
+    acceptance_criteria:
+      - >-
+        `c` opens a window with the categories of `categories.yaml`; typing
+        filters them, and what matches nothing can be made as a new category.
+      - >-
+        For a cash receipt, the category in its label changes.
+      - >-
+        For a bank row (also the row of a card receipt), the rule of
+        `categorisation_rules.yaml` that books it changes. When that rule
+        books other lines too, a second window asks "This line only" (the
+        line gets a rule of its own and the old rule no longer fires for it)
+        or "All N lines its rule books".
+      - >-
+        A line without a rule gets a rule of its own; a line that several
+        rules match is left to the categorisation screen (US-C.6).
+      - >-
+        The rules stay one rule per transaction (US-C.5).
+    no_dag_reason: >-
+      Screen over what is labelled already — it changes a receipt label or a
+      rule that exists; the data path is the same as US-C.1.
+
+  - id: US-T.7
+    title: "Edit a receipt from the backlog"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user who notices a wrong amount or shop on a line of the backlog
+    i_want: >-
+      open the receipt of that line in the labeller with one key
+    so_that: >-
+      I correct the label and am back in the list where I was.
+    acceptance_criteria:
+      - >-
+        `r` on a line with a receipt opens the labeller for that receipt,
+        filled in as it is (the same as `--edit-receipt PHOTO`, US-2b.7), in
+        the same terminal.
+      - >-
+        When the labeller ends, the list comes back and is read again.
+      - >-
+        `Ctrl+C` in the labeller ends only the labeller.
+      - >-
+        `Enter` on a line with a receipt opens its photo; `Esc` closes it.
+    no_dag_reason: >-
+      Screen over what is labelled already — the receipt is edited as in
+      US-2b.7; the data path is the same as US-2b.1.
+
+  - id: US-T.8
+    title: "The backlog is on screen at once"
+    section: "Tags and Traceability"
+    status: null
+    as_a: >-
+      user with a few thousand lines who opens the backlog several times a day
+    i_want: >-
+      have the screen there immediately, and use it while the rest loads
+    so_that: >-
+      starting it never costs me a wait of many seconds.
+    acceptance_criteria:
+      - >-
+        The page as it was left is painted before the program has loaded; the
+        list as it was read last time takes over within about a second, and
+        keys typed meanwhile are kept.
+      - >-
+        The receipts, bank CSVs and rules are read again by another process,
+        and only when one of them changed; what it finds comes into the list
+        while it is in use, with the cursor staying on its line.
+      - >-
+        The very first start has nothing to show yet and says `Reading the
+        receipts and bank rows…` until the list is there.
+      - >-
+        Moving, `e`, `t`, `f` and typing a search answer at once on a few
+        thousand lines.
+      - >-
+        The line the cursor was on, the selected column and the column widths
+        come back at the next start.
+    no_dag_reason: >-
+      Speed of a screen — nothing about which data flows where changes.
+
+
+  # =========================================================================
+  # Backup and Restore
+  # =========================================================================
+  - id: US-B.1
+    title: "Encrypted backup of my books"
+    section: "Backup and Restore"
+    status: null
+    as_a: >-
+      user whose bookkeeping (labels, rules, tags) took years to build and
+      lives on one laptop
+    i_want: >-
+      write an encrypted snapshot of my finance root to a backup repository
+      with one command
+    so_that: >-
+      I can store it anywhere, also on a server I do not control, without
+      anybody being able to read it.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --backup --config config.yaml` asks for the
+        backup passphrase and writes one snapshot file
+        `users/<user>/<UTC time>.tar.gz.age` in the backup repository
+        (`backup: repo:` in `config.yaml`, or `--backup-repo`). In a git
+        repository the snapshot is committed, and `--push` also pushes it; a
+        plain folder works too.
+      - >-
+        Every file of the finance root that cannot be made again goes in: the
+        config, categories, categorisation rules, tags, bank CSVs, opening
+        journals, receipt labels, and how each photo was rotated and cropped.
+        The working folder and the plots are left out, and `backup: exclude:`
+        leaves out more.
+      - >-
+        Photos are too big to copy: each one is listed with its path, size and
+        SHA-256 (US-B.5).
+      - >-
+        The snapshot is a standard age file encrypted with the passphrase
+        (US-B.6); the passphrase is asked at the terminal and never printed,
+        logged or stored.
+      - >-
+        A first passphrase has at least 16 characters and is typed twice.
+        Later, the passphrase must open the latest snapshot or nothing is
+        written, so a typo cannot make a snapshot nobody can open.
+      - >-
+        The snapshot is read back and decrypted before the backup says it is
+        done; when nothing changed since the latest snapshot, no new one is
+        written.
+      - >-
+        The backup prints how many files go in, how many photos are listed,
+        and everything it left out with the reason.
+    label: "Encrypted backup"
+    colour: "#546E7A"
+    pattern: bold
+    data_use: demo
+    gif_video: b1_backup_restore
+    paths:
+      - [lbl_ekoplaza_card_eur, bk_snapshot, bk_repo]
+      - [img_ekoplaza_card, bk_snapshot]
+    demo_paths:
+      - [lbl_ekoplaza_card_eur, bk_snapshot, bk_repo]
+      - [img_ekoplaza_card, bk_snapshot]
+    segment_nodes: [bk_snapshot, bk_repo]
+
+  - id: US-B.2
+    title: "Several people in one backup repository"
+    section: "Backup and Restore"
+    status: null
+    as_a: >-
+      user who keeps my own books and helps relatives with theirs
+    i_want: >-
+      keep the backups of several people in one private repository, each with
+      their own passphrase and versions
+    so_that: >-
+      we share one place to push to, and nobody can read anybody else's books.
+    acceptance_criteria:
+      - >-
+        Each user has a folder `users/<user>/` with their snapshots; the
+        newest is the last by name, older versions stay, and a snapshot is
+        never changed after it is written.
+      - >-
+        Each user has their own passphrase; one user cannot open another's
+        snapshots.
+      - >-
+        `hledger_preprocessor --list-backups` shows the users and the versions
+        of each with time and size, without asking for a passphrase.
+      - >-
+        The user comes from `--backup-user` or `backup: user:` in
+        `config.yaml`; a repository with one user needs no name. A name is 1
+        to 32 lower-case letters, digits, `-` or `_`.
+      - >-
+        Two users pushing to the same repository never conflict: a push first
+        fetches the snapshots of the others.
+      - >-
+        If the repository leaks, a snapshot shows only the user's name, when
+        it was made and how big it is.
+    label: "Several people, one repository"
+    colour: "#78909C"
+    pattern: dashed
+    data_use: demo
+    gif_video: b1_backup_restore
+    video_start: step__list
+    paths:
+      - [bk_snapshot, bk_repo]
+    demo_paths:
+      - [bk_snapshot, bk_repo]
+    segment_nodes: [bk_repo]
+
+  - id: US-B.3
+    title: "Restore on a new laptop with one passphrase"
+    section: "Backup and Restore"
+    status: null
+    as_a: >-
+      user whose laptop is gone, with a new one months later and one
+      passphrase I still remember
+    i_want: >-
+      get my newest snapshot back as my finance root with one command
+    so_that: >-
+      I add the newest statement of my bank and work on from where I was.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --restore --backup-repo <folder>` needs no
+        config (it is in the snapshot); it asks for the passphrase and
+        restores the newest version, or the one `--backup-version` names.
+      - >-
+        It restores into the folder the backup was made of, or into
+        `--restore-to`. That folder must be empty or not exist: a restore
+        never writes over files, and on an error no folder is left behind.
+      - >-
+        Restored into another folder (another user name, another disk), the
+        path of the old folder is rewritten in the config, the labels and the
+        photo metadata; the bank's own files are never changed.
+      - >-
+        A snapshot that somebody changed, or renamed to pass for a newer one
+        or for another user's, is refused, not half restored.
+      - >-
+        The restored root works as it is: the config loads, the labelled
+        receipts are found, the pipeline runs (US-4.1).
+      - >-
+        The restored folder is readable by its owner only.
+    label: "Restore on a new laptop"
+    colour: "#2E7D32"
+    pattern: bold
+    data_use: demo
+    gif_video: b1_backup_restore
+    video_start: step__lose
+    paths:
+      - [bk_snapshot, bk_repo, rs_books]
+    demo_paths:
+      - [bk_snapshot, bk_repo, rs_books]
+    segment_nodes: [bk_repo, rs_books]
+
+  - id: US-B.4
+    title: "Work on while the photos are still missing"
+    section: "Backup and Restore"
+    status: null
+    as_a: >-
+      user who restored my books but has not found the receipt photos yet
+    i_want: >-
+      use the finance root without them
+    so_that: >-
+      I can add new bank statements and run the pipeline today, and bring the
+      photos back later.
+    acceptance_criteria:
+      - >-
+        Where a photo was, the restore puts a placeholder: a small picture
+        that every image program opens, that reads "Photo not restored yet"
+        and carries inside it the SHA-256 and size of the photo it stands for.
+      - >-
+        A receipt that has its label needs no photo: it is found and booked as
+        before.
+      - >-
+        A receipt without a label waits: while its photo is a placeholder it
+        is left out of rotating, cropping, grouping and labelling, and the
+        program says how many wait and how to get them back.
+      - >-
+        Placeholders are not learned from: training and background reading
+        leave them out, and `--train` says how many photos are still
+        placeholders (US-AI.1).
+      - >-
+        A backup made while some photos are still placeholders lists them as
+        the photos they stand for: nothing is forgotten between a restore and
+        the next backup.
+    label: "Work on without the photos"
+    colour: "#43A047"
+    pattern: dashed
+    data_use: demo
+    gif_video: b1_backup_restore
+    video_start: step__pipeline
+    paths:
+      - [bk_repo, rs_books]
+      - [bk_repo, rs_books_work]
+    demo_paths:
+      - [bk_repo, rs_books]
+      - [bk_repo, rs_books_work]
+    segment_nodes: [rs_books, rs_books_work]
+
+  - id: US-B.5
+    title: "Put the photos back from a phone or another disk"
+    section: "Backup and Restore"
+    status: null
+    as_a: >-
+      user who restored my books and found the receipt photos again on a
+      phone or an old disk, under other names
+    i_want: >-
+      point the program at those folders and have every photo put back where
+      its receipt expects it
+    so_that: >-
+      I do not have to match hundreds of photos to receipts by hand.
+    acceptance_criteria:
+      - >-
+        `hledger_preprocessor --relink-images <folder> [<folder> ...] --config
+        config.yaml` searches the folders through all subfolders, whatever the
+        files are called, and recognises each photo by its SHA-256.
+      - >-
+        The searched folders are never changed. Only files of a size that a
+        missing photo has are read, so a folder full of other photos and
+        videos is gone through quickly.
+      - >-
+        Originals, rotated and cropped photos are found the same way. From an
+        original alone, its rotated and cropped photos are made again with the
+        angle and corners the backup holds.
+      - >-
+        The result says how many photos are back, how many of the re-made ones
+        have the same bytes as before, and what is still a placeholder, per
+        kind; it can be run again with other folders.
+      - >-
+        A photo that was edited or saved again has other bytes and is not
+        recognised.
+    label: "Photos put back"
+    colour: "#1B5E20"
+    pattern: solid
+    data_use: demo
+    gif_video: b1_backup_restore
+    video_start: step__relink
+    paths:
+      - [img_phone_folder, rs_books, rs_photos_back]
+    demo_paths:
+      - [img_phone_folder, rs_books, rs_photos_back]
+    segment_nodes: [img_phone_folder, rs_photos_back]
+
+  - id: US-B.6
+    title: "Open a snapshot without the program"
+    section: "Backup and Restore"
+    status: null
+    as_a: >-
+      user who wants my backup to outlive this program
+    i_want: >-
+      have every snapshot in a standard format that other tools open
+    so_that: >-
+      I can get my files back with nothing but my passphrase and two common
+      tools.
+    acceptance_criteria:
+      - >-
+        A snapshot is a compressed tar archive, encrypted as an age file with
+        a passphrase: `age --decrypt <snapshot> | tar -xz` opens it without
+        hledger-preprocessor.
+      - >-
+        Inside are `manifest.json` (what is in the snapshot, the listed photos
+        with their hashes, what was left out) and the files themselves under
+        `root/`.
+      - >-
+        The first backup puts a `README.md` in the repository that says how to
+        restore, also by hand.
+      - >-
+        Only symmetric cryptography is used (the key is made from the
+        passphrase), so there is no public-key step for a quantum computer to
+        break.
+      - >-
+        The passphrase is the only secret: there is no key file to keep or
+        lose, and no way to reset the passphrase.
+    no_dag_reason: >-
+      Property of the snapshot format — no bookkeeping data flows through it.
 
 
   # =========================================================================
@@ -2886,22 +4545,36 @@ stories:
     section: "Cross-cutting Concerns"
     status: null
     as_a: >-
-      contributor who wants the README demos to always reflect the actual tool
+      contributor who wants the story demos to always reflect the actual tool
       behaviour
     i_want: >-
-      the demo GIFs to be generated automatically by running the e2e test suite
+      the demo of a story to be a recording of the real program driven by a
+      script, with the tests asserting on that same run
     so_that: >-
       the documentation never goes stale or shows fake/simulated output.
     acceptance_criteria:
       - >-
-        Each README GIF corresponds to an e2e test in `test/e2e/`.
+        A recorded story has one manifest under `scenarios/` that declares its
+        invented fixtures and scripted answers once; the test, the video and
+        the text in the diagram are all derived from one real run of it.
       - >-
-        The tests use real CLI commands (not simulated terminal output).
+        The recording runs the real program in a real terminal (not simulated
+        terminal output): asciinema records it and agg renders it. Only input
+        files are shown as typed text; program output never is.
       - >-
-        GIFs are generated via asciinema recordings converted with agg/gifsicle.
+        What the page highlights during the video follows markers the program
+        itself emits, not guessed timings; a step the recording does not reach
+        is shown as such.
       - >-
-        Themed variants (dracula, monokai, etc.) are generated from the same
-        recording.
+        Always-on tests fail when a committed artefact (run record, diagram
+        text, marker file, receipt image) no longer matches the run, so a code
+        change that alters a demo is red until the demo is recorded again.
+      - >-
+        Videos are build artefacts: they are not committed but published as
+        release assets the site links to.
+      - >-
+        The demos that predate this way of recording (configuration, matching,
+        plots) are moved to it as well. *[NOT YET IMPLEMENTED]*
     no_dag_reason: >-
       CI/documentation concern — GIF generation runs tests but produces
       documentation artifacts, not data flowing through the transaction DAG.
@@ -2914,20 +4587,26 @@ stories:
       user who wants a clean 1:1 relationship between receipt photos and receipt
       labels
     i_want: >-
-      the system to enforce that each receipt label references exactly one receipt
-      image, and each image is used by at most one label
+      the system to enforce that each receipt label references the photos of
+      exactly one receipt, and each image is used by at most one label
     so_that: >-
       there is no ambiguity about which photo belongs to which transaction.
     acceptance_criteria:
       - >-
-        Each receipt label JSON references exactly one `raw_img_filepath`.
+        Each receipt label JSON references the photos of exactly one receipt:
+        one `raw_img_filepath`, or the photos of one group
+        (`raw_img_filepaths`).
       - >-
         The system warns or errors if two receipt labels reference the same image
         file.
       - >-
-        If a user has multiple photos of the same receipt (e.g. front and back), they
-        should crop/combine them into a single image before labelling, or label only
-        the most complete photo.
+        If a user has multiple photos of the same receipt (e.g. front and
+        back), they group them before labelling (US-2a.4), so that the receipt
+        gets one label.
+      - >-
+        When two photos of one receipt were labelled separately anyway, the
+        pipeline books the payments of that receipt once (the first label)
+        and prints a warning that names both photos.
       - >-
         For the edge case where a single purchase produces two card swipes (see
         US-3.12 WONTFIX), the user duplicates the photo and creates two separate
@@ -2939,3 +4618,36 @@ stories:
     paths:
       - [img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur]
     segment_nodes: [img_ekoplaza_card, nolbl_ekoplaza_card_eur, tui_ekoplaza_card_eur, lbl_ekoplaza_card_eur]
+
+  - id: US-X.7
+    title: "One-command setup on Windows"
+    section: "Cross-cutting Concerns"
+    status: null
+    as_a: >-
+      user on a managed Windows laptop, without admin rights, conda or git
+    i_want: >-
+      set up the receipt-labelling TUI with one command
+    so_that: >-
+      I can label receipts on that laptop too.
+    acceptance_criteria:
+      - >-
+        `py setup_windows`, run from a normal Command Prompt or PowerShell,
+        needs only a 64-bit Python 3.10 or newer with tkinter.
+      - >-
+        It downloads the sibling repositories as zip archives and installs
+        them into a private environment under
+        `%LOCALAPPDATA%\hledger-labeller`; when the laptop blocks the Python
+        of that environment, it falls back to `pip install --user`.
+      - >-
+        Before installing, it checks for the Microsoft C++ build tools and
+        says where to get them.
+      - >-
+        Afterwards `label_receipts.cmd config.yaml` in that folder starts the
+        labelling.
+      - >-
+        The labelling starts without AI suggestions (`--skip-ai`) unless the
+        setup was run with `--with-ai`; `--ref` installs another branch than
+        `main`.
+    no_dag_reason: >-
+      Installation helper — it sets the program up; no bookkeeping data flows
+      through it.

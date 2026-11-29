@@ -4,6 +4,31 @@ Context for a fresh chat picking up this work. Date: 2026-10-28.
 Branch: `visualisation-fix` in **hledger-preprocessor** and in
 **tui-image-labeller** (both local, not pushed, not merged).
 
+## Update 2026-11-29 — stories, diagram, routes and recordings of the November features
+
+Working tree only (branch `story-animations`, nothing committed or pushed).
+
+- **Stories**: 101 (was 67) in `user_stories/dag/userstory_dag_data.yaml`;
+  `user_stories/userstories.md` is generated from it again. New sections:
+  Private AI, Tags and Traceability, Backup and Restore.
+- **Diagram**: 27 layers (was 16): events and projects, rules screen,
+  categorisation rules, rule check, receipts answered before, private AI,
+  tagged purchases, encrypted backup, backup repository, restored books,
+  photos found again.
+- **Terminal sessions** (`scenarios/sessions/`, see `scenarios/README.md`):
+  real recordings of the rules screen, the pipeline, the tag backlog, backup
+  and restore, training + AI-filled labelling, tag and skip while labelling.
+  New: `scenarios/harness/session.py`, `gifs/automation/session_driver.py`,
+  `gifs/scripts/record_session.sh`, `test/scenarios/test_sessions.py`.
+- **Routes**: `user_stories/dag/user_flows.yaml` + `flows.py`: six routes on
+  the landing page, one page each.
+- **Fixtures**: bank rows of every scenario are positive amounts with `debit`
+  now (the old `-42.17,debit` was booked as income by the real pipeline) and
+  the opening journal uses the account the import uses; all six labelling
+  goldens and videos were regenerated with the current labeller.
+- **To publish**: the new videos are local (gitignored); upload them with
+  `gifs/scripts/publish_media.sh` and push/merge so the deploy job runs.
+
 ## TL;DR
 
 The per-story audit (`../claude_mds/visualisation_audit_2026-10-28.md`) found

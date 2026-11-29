@@ -18,16 +18,16 @@ fixtures:
     abonnement:
       monthly: {phone: {}, rent: {}}
   starting_journal: |
-    2024/01/01 Opening Balances
-        Assets:Checking          €1000.00
-        Equity:Opening Balances
+    2024/01/01 Opening balances
+        assets:at:triodos:checking          EUR 1000.00
+        equity:opening balances
   # A wallet (cash) receipt does not match a bank CSV; the CSV is present only
   # so the config validates, hence its row is nowhere near the receipt date.
   bank_csv:
     filename: triodos_2025.csv
     header: "date,account_nr,amount,type,payee,counter_account,code,description,balance"
     rows:
-      - "15-01-2025,NL79 TRIO 0379 2834 09,-42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,1000.00"
+      - "15-01-2025,NL79 TRIO 0379 2834 09,42.17,debit,Ekoplaza,NL456,IC,groceries:ekoplaza,1000.00"
     expect_mismatch: true
   receipt_image_stem: coffee_cash
 

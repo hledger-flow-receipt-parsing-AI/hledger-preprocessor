@@ -1,0 +1,458 @@
+# =============================================================================
+# User flows ("routes") — the ways a person goes through the user stories
+# =============================================================================
+# A story (userstory_dag_data.yaml) is one thing the program can do.  A flow
+# is a situation a person is in, and the stories they pass on the way, in
+# order: starting from nothing, the monthly round, a new laptop after a loss.
+#
+# flows.py reads this file, generate_site.py writes one page per flow
+# (flows/<id>.html), the route cards on the landing page and the "Routes"
+# group of the sidebar.  test/site/test_flows.py keeps it true: every story
+# exists, every flag is a real flag of the program, every video marker is in
+# the recording it points into.
+#
+# Fields of a flow:
+#   id       page name (lower case, digits, dashes)
+#   title    shown everywhere
+#   who      the person, one sentence
+#   goal     where the route ends, one sentence
+#   colour   #rrggbb of the route line
+#   steps    in order
+# Fields of a step:
+#   title, what   what happens, in plain words (one or two sentences)
+#   command       the real command line(s); checked against the program's
+#                 own argument parser
+#   snippet       a few lines of a settings file, with snippet_file its name
+#   story         the story that shows this step in detail (its page, and its
+#                 recording when it has one)
+#   video_from    marker in that recording where this step starts: a
+#                 `step__<id>` of a recorded session, or a node id.  The clip
+#                 ends at the next `step__` marker, or at video_to.
+#   video_to      marker where the clip ends
+#   outside       true: done outside the program (bank website, phone, git)
+#   by            you | program | outside.  Default: outside when
+#                 `outside: true`, program when the command runs the
+#                 program, else you (a file written by hand).
+#
+# Text is written in plain words (no story numbers, no key names); it still
+# goes through plain_words.py like every other text of the site.
+# =============================================================================
+
+flows:
+
+  # ---------------------------------------------------------------------------
+  - id: start-from-nothing
+    title: "Starting from nothing"
+    who: >-
+      Someone with a bank account, a wallet and a shoebox of receipts, who
+      has never kept accounts.
+    goal: >-
+      From an empty folder to a first picture of where the money came from
+      and where it went.
+    colour: "#2563eb"
+    steps:
+      - title: "Describe your bank account and your wallet"
+        what: >-
+          One settings file tells the program which accounts you have: the
+          bank account whose statements it will read, and the wallet you pay
+          cash from.
+        story: US-1a.1
+      - title: "List what you spend money on"
+        what: >-
+          A second small file holds your own kinds of spending, such as
+          groceries, with the shops under them. You can add more at any time.
+        story: US-1b.1
+      - title: "Write down what you start with"
+        what: >-
+          One line per account says how much was on it on the first day.
+          Everything after that day is added by the program.
+        story: US-4.5
+      - title: "Download a statement from your bank"
+        what: >-
+          On your bank's website, save the payments of the year as a file and
+          put it in your finance folder.
+        outside: true
+      - title: "Show the program how to read the statement"
+        what: >-
+          Every bank orders the columns of its statement in its own way. You
+          point out once which column holds the date, the amount and the
+          other party; the answer is kept in your settings file.
+        command: "hledger_preprocessor --config config.yaml --map-csv statement.csv"
+      - title: "Give every group of bank payments a category"
+        what: >-
+          The program shows the payments in groups: here everything paid to
+          Ekoplaza is one group, with a rule that will recognise the next
+          payment there. For such a group you assign a category once, here
+          groceries at Ekoplaza, and it is remembered for every later
+          payment of that group.
+        command: "hledger_preprocessor --config config.yaml --categorise-transactions"
+        story: US-C.6
+        video_from: step__categorise
+      - title: "Photograph your receipts"
+        what: >-
+          Take a photo of each receipt with your phone and copy the photos
+          into the receipts folder named in your settings file.
+        outside: true
+      - title: "Straighten and crop the photos"
+        what: >-
+          Each new photo opens in a window first: turn it upright and cut
+          away the table around the receipt. This is done once per photo.
+        command: "hledger_preprocessor --config config.yaml --tui-label-receipts"
+        story: US-2a.2
+      - title: "Answer a few questions about each receipt"
+        what: >-
+          When was it, which shop, what kind of spending, how much, and from
+          which account or wallet. A receipt paid by card is linked to its
+          payment on the bank statement, so it is never counted twice.
+        command: "hledger_preprocessor --config config.yaml --tui-label-receipts"
+        story: US-2b.1
+        video_from: tui_ekoplaza_card_eur
+      - title: "Let the program do the bookkeeping"
+        what: >-
+          One command checks everything, writes each payment down twice (out
+          of one account, into another) and prints what is on every account.
+        command: "hledger_preprocessor --config config.yaml --run-pipeline"
+        story: US-4.1
+        video_from: step__pipeline
+      - title: "See where the money went"
+        what: >-
+          The same run draws the pictures: what came in, and how it flowed
+          to the things it was spent on.
+        by: program
+        story: US-5.1
+      - title: "Make your first backup"
+        what: >-
+          Everything you typed is locked with a passphrase only you know and
+          stored outside your computer. The photos stay where they are; the
+          backup only lists them.
+        command: "hledger_preprocessor --config config.yaml --backup --push"
+        story: US-B.1
+        video_from: step__backup
+
+  # ---------------------------------------------------------------------------
+  - id: every-month
+    title: "Keeping the books up to date"
+    who: >-
+      Someone whose books are set up and who sits down with them once a
+      month.
+    goal: >-
+      The new payments and receipts of the month are in the books, and the
+      books are backed up again.
+    colour: "#16a34a"
+    steps:
+      - title: "Download the new statement"
+        what: >-
+          Save the latest payments from your bank's website into your
+          finance folder, in place of the older statement file.
+        outside: true
+      - title: "Copy the new receipt photos"
+        what: >-
+          Move this month's photos from your phone into the receipts folder.
+        outside: true
+      - title: "Correct what the AI filled in for each receipt"
+        what: >-
+          Every question starts with a guess of the AI on your own computer,
+          and how sure it is. The guesses are often right, not always: here
+          a stain hides the date, so that one you type yourself. You read
+          each guess and correct the ones that are wrong.
+        command: "hledger_preprocessor --config config.yaml --tui-label-receipts"
+        story: US-2b.11
+        video_from: step__label
+      - title: "Put aside a receipt you cannot answer now"
+        what: >-
+          A receipt that needs looking up can be skipped. It comes back the
+          next time, and nothing about it is saved half done.
+        by: program
+        story: US-2b.13
+        video_from: nolbl_coffee_skipped
+        receipt: coffee_cash.png
+      - title: "Give each group of new payments a category"
+        what: >-
+          Payments that fit one of your earlier rules are done already.
+          The others are shown in groups: here everything paid to Ekoplaza
+          is one group, with a rule that will recognise the next payment
+          there. For such a group you assign a category once. The AI
+          guesses one, and you type the right one when its guess is wrong,
+          here groceries at Ekoplaza.
+        command: "hledger_preprocessor --config config.yaml --categorise-transactions"
+        story: US-C.6
+        video_from: step__categorise
+      - title: "Run the bookkeeping"
+        what: >-
+          The program checks that every payment has exactly one category,
+          links receipts to their bank payments and writes the books again
+          from the start.
+        command: "hledger_preprocessor --config config.yaml --run-pipeline"
+        story: US-4.1
+        video_from: step__pipeline
+      - title: "Look at the month"
+        what: >-
+          The pictures are drawn again with the new month in them.
+        by: program
+        story: US-5.1
+      - title: "Back up"
+        what: >-
+          A new locked copy is made only when something changed since the
+          last one, and sent to your private backup place.
+        command: "hledger_preprocessor --config config.yaml --backup --push"
+        story: US-B.1
+        video_from: step__backup
+
+  # ---------------------------------------------------------------------------
+  - id: teach-the-ai
+    title: "Teaching the private AI"
+    who: >-
+      Someone who has answered the questions for a few dozen receipts by
+      hand and wants the computer to take over the typing.
+    goal: >-
+      The AI on your own computer has learned from your answers and fills in
+      the next receipts for you.
+    colour: "#9333ea"
+    steps:
+      - title: "Answer the first receipts by hand"
+        what: >-
+          The AI starts with nothing. Your own answers are all it will ever
+          learn from, so the first receipts are typed in full.
+        command: "hledger_preprocessor --config config.yaml --tui-label-receipts"
+        story: US-2b.1
+        video_from: tui_ekoplaza_card_eur
+      - title: "Train on your own answers"
+        what: >-
+          One command reads the receipts you answered and trains small models
+          on them, on your own computer. Nothing is sent anywhere.
+        command: "hledger_preprocessor --config config.yaml --train"
+        story: US-AI.1
+        video_from: step__train
+      - title: "See how well each model does"
+        what: >-
+          Each model is tested on newer receipts it was not trained on, and
+          compared with always giving the most usual answer. A model that
+          does not beat that is not used.
+        command: "python -m hledger_ai --config config.yaml --status"
+        story: US-AI.2
+        video_from: step__train
+      - title: "Let the AI fill in the next receipt"
+        what: >-
+          Every question now starts with a guess, and how sure the AI is of
+          it. You read each guess and correct the ones that are wrong; what
+          it could not read, here a date under a stain, you type yourself.
+        command: "hledger_preprocessor --config config.yaml --tui-label-receipts"
+        story: US-2b.11
+        video_from: step__label
+      - title: "See where a guess comes from"
+        what: >-
+          Thin green boxes on the photo show the printed text behind the
+          guess for the question you are on.
+        by: program
+        story: US-2b.12
+      - title: "Correct it; the correction counts"
+        what: >-
+          Where you change a guess, the program notes what it had guessed
+          and what you made of it, and learns from that the next time it
+          trains.
+        by: program
+        story: US-AI.4
+      - title: "Train again when you have more"
+        what: >-
+          The same command trains again only when your answers changed since
+          the last time.
+        command: "hledger_preprocessor --config config.yaml --train"
+        story: US-AI.1
+        video_from: step__train
+      - title: "Teach it your bank payments too"
+        what: >-
+          A second model learns from the categories your rules give to bank
+          payments, and proposes a category for shops it has not seen.
+        command: "hledger_preprocessor --config config.yaml --train csv-linear"
+        story: US-C.7
+
+  # ---------------------------------------------------------------------------
+  - id: look-back
+    title: "What did the trip cost?"
+    who: >-
+      Someone who wants to know what a holiday or a project cost in total,
+      over all kinds of spending.
+    goal: >-
+      One number for the event, and a chart of what every event and project
+      cost.
+    colour: "#d97706"
+    steps:
+      - title: "Describe the event"
+        what: >-
+          A small file names your events and projects, with the days they
+          ran. A category says what money went to; an event says what it was
+          for.
+        snippet_file: tags.yaml
+        snippet: |
+          winter-market:
+            description: Three days at the winter market
+            from: 2025-01-14
+            to: 2025-01-16
+        story: US-T.1
+      - title: "Open the list of everything in your books"
+        what: >-
+          One line per purchase, oldest first: receipts and bank payments
+          together. The event is drawn as a bar beside the days it ran.
+        command: "hledger_preprocessor --config config.yaml --tag-backlog"
+        story: US-T.2
+        video_from: step__backlog
+      - title: "Put the purchases in the event"
+        what: >-
+          For a purchase made in those days, the event is offered first.
+          A purchase from another day, such as a ticket bought in advance,
+          can be put in it as well.
+        by: program
+        story: US-T.3
+        video_from: step__backlog
+      - title: "Say whether others can see a payment"
+        what: >-
+          A bank payment can be followed by your bank; cash cannot. You can
+          mark any purchase the other way when that is not true for it.
+        by: program
+        story: US-T.4
+        video_from: step__backlog
+      - title: "Run the bookkeeping"
+        what: >-
+          The events and tags are written into the books with the payments
+          they belong to.
+        command: "hledger_preprocessor --config config.yaml --run-pipeline"
+        story: US-T.5
+        video_from: step__pipeline
+      - title: "Ask what the event cost"
+        what: >-
+          The bookkeeping program underneath adds up everything in the
+          event, whatever its category.
+        command: "hledger balance expenses tag:winter-market"
+        story: US-T.5
+        video_from: step__tag_report
+      - title: "Compare events in a chart"
+        what: >-
+          The overview has a chart with one bar per event and project.
+        by: program
+        story: US-5.12
+
+  # ---------------------------------------------------------------------------
+  - id: new-laptop
+    title: "Recovering on a new laptop"
+    who: >-
+      Someone whose laptop is gone, who made backups and still knows one
+      passphrase.
+    goal: >-
+      The books are back as they were at the last backup, and work goes on
+      before the photos have been found again.
+    colour: "#dc2626"
+    steps:
+      - title: "The laptop is gone"
+        what: >-
+          Everything on it is lost. What is left is the backup in your
+          private place on the internet, and the passphrase in your head.
+        outside: true
+        story: US-B.3
+        video_from: step__lose
+      - title: "Get the backup repository"
+        what: >-
+          On the new laptop, download your private backup place. It holds
+          only locked files: without the passphrase nobody can read a shop,
+          an amount or even a file name.
+        command: "git clone git@example.org:you/private-backup.git"
+        outside: true
+      - title: "See which backups there are"
+        what: >-
+          The list shows every person in the backup place and the dates of
+          their backups. No passphrase is needed for the list.
+        command: "hledger_preprocessor --list-backups --backup-repo private-backup"
+        story: US-B.2
+        video_from: step__list
+      - title: "Restore with your passphrase"
+        what: >-
+          The newest backup is unlocked and put back as your finance folder,
+          settings file included. It only writes into an empty folder, so it
+          never overwrites anything.
+        command: "hledger_preprocessor --restore --backup-repo private-backup --restore-to finance"
+        story: US-B.3
+        video_from: step__restore
+      - title: "Add the bank's newest statement"
+        what: >-
+          Months have passed. Save the latest payments from your bank's
+          website into the restored folder.
+        outside: true
+      - title: "Work on without the photos"
+        what: >-
+          Each receipt photo is back as a small stand-in picture. Receipts
+          you had answered need no photo, so the bookkeeping runs as before.
+        command: "hledger_preprocessor --config finance/config.yaml --run-pipeline"
+        story: US-B.4
+        video_from: step__pipeline
+      - title: "Put the photos back when you find them"
+        what: >-
+          Point the program at your phone's photos or an old disk, in any
+          order and under any names. It recognises each receipt photo by its
+          fingerprint and puts it back in its place.
+        command: "hledger_preprocessor --config finance/config.yaml --relink-images Pictures"
+        story: US-B.5
+        video_from: step__relink
+      - title: "Back up again"
+        what: >-
+          Photos still missing are listed in the new backup as the photos
+          they stand for, so nothing is forgotten in between.
+        command: "hledger_preprocessor --config finance/config.yaml --backup --push"
+        story: US-B.1
+        video_from: step__backup
+
+  # ---------------------------------------------------------------------------
+  - id: second-person
+    title: "Adding another person's books"
+    who: >-
+      Someone who keeps their own books and now also those of a parent or a
+      partner, apart from their own.
+    goal: >-
+      A second set of books in its own folder, helped by what the program
+      learned from the first, backed up in the same place under its own
+      passphrase.
+    colour: "#0891b2"
+    steps:
+      - title: "Give them a folder of their own"
+        what: >-
+          Their books get their own finance folder with its own settings
+          file, their bank account and their statement. Nothing is mixed
+          with yours.
+        story: US-1a.1
+      - title: "Borrow what the program learned from your books"
+        what: >-
+          Their folder has no rules yet, so it has nothing to learn from.
+          One line in their settings file lets it use the model trained on
+          your bank payments.
+        snippet_file: config.yaml
+        snippet: |
+          ai:
+            transaction_model_root: /home/you/finance
+        story: US-C.7
+      - title: "Assign a category to each group of payments"
+        what: >-
+          The payments are shown in groups, and the borrowed model guesses
+          a category for each. You correct the guesses that are wrong, and
+          each answer becomes a rule in their own folder.
+        command: "hledger_preprocessor --config parents/config.yaml --categorise-transactions"
+        story: US-C.6
+        video_from: step__categorise
+      - title: "Split a group that mixes two things"
+        what: >-
+          Payments that share a name but are for different things can be
+          split, by a word they contain or one by one, and each part gets
+          its own category.
+        by: program
+        story: US-C.8
+      - title: "Run their bookkeeping"
+        what: >-
+          The same command, with their settings file, writes their books.
+        command: "hledger_preprocessor --config parents/config.yaml --run-pipeline"
+        story: US-4.1
+        video_from: step__pipeline
+      - title: "Back up under their own name"
+        what: >-
+          Their backups go to the same private place as yours, in their own
+          folder and locked with their own passphrase. Neither of you can
+          read the other's.
+        command: "hledger_preprocessor --config parents/config.yaml --backup --backup-user parents --push"
+        story: US-B.2
+        video_from: step__backup

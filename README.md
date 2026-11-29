@@ -75,6 +75,10 @@ an interactive website with synchronized video + DAG diagrams.
 # Re-record a single GIF, rebuild site, and serve:
 ./build_userstories.sh --gif 2b_label_receipt --serve
 
+# The same for a recording of a whole terminal session (rules screen, tag
+# backlog, backup and restore, pipeline, private AI; see scenarios/README.md):
+./build_userstories.sh --gif t_tag_backlog --serve
+
 # Rebuild site from existing GIFs and serve:
 ./build_userstories.sh --serve
 

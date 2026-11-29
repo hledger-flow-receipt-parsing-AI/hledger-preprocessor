@@ -1,0 +1,18 @@
+{
+  "markers": {
+    "csv_ekoplaza_4217_jan15": 11.24,
+    "csv_ekoplaza_mar": 11.24,
+    "csv_fietsenmaker_mar03": 11.24,
+    "rule_ekoplaza": 36.33,
+    "rule_fietsenmaker": 41.29,
+    "rules_one_each": 43.66,
+    "rules_screen": 21.55,
+    "step__categorise": 21.55,
+    "step__check_after": 43.66,
+    "step__check_before": 11.24,
+    "step__train": 1.08
+  },
+  "run_fingerprint": "818ae92e7fcad030",
+  "source": "nodes-only",
+  "total_duration": 54.97
+}

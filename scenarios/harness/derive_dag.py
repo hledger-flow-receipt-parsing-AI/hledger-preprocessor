@@ -37,7 +37,8 @@ DERIVED_FILE = REPO_ROOT / "user_stories" / "dag" / "userstory_dag_derived.yaml"
 @typechecked
 def fixture_values(*, manifest: Manifest) -> dict[str, str]:
     """Template values from the scenario's bank statement rows, the real
-    input of the run: ``csv1_date`` (ISO), ``csv1_amount``, ``csv1_payee``,
+    input of the run: ``csv1_date`` (ISO), ``csv1_amount``, ``csv1_signed``
+    (``-42.17`` for a payment, ``+`` for money coming in), ``csv1_payee``,
     ``csv2_...`` for the second row, and so on."""
     bank_csv = manifest.fixtures.get("bank_csv") or {}
     header = str(bank_csv.get("header", "")).split(",")
@@ -50,6 +51,10 @@ def fixture_values(*, manifest: Manifest) -> dict[str, str]:
             f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else day
         )
         out[f"csv{i}_amount"] = cells.get("amount", "")
+        # The bank writes what left the account as a plain amount with
+        # "debit" beside it; the diagram shows it as money out.
+        sign = "+" if cells.get("type", "debit") == "credit" else "-"
+        out[f"csv{i}_signed"] = sign + cells.get("amount", "").lstrip("+-")
         out[f"csv{i}_payee"] = cells.get("payee", "")
     return out
 
@@ -85,9 +90,77 @@ def derive_nodes_for(manifest: Manifest) -> dict[str, dict[str, str]]:
     return nodes
 
 
-def derive(manifests: list[Manifest]) -> dict[str, Any]:
+def session_row_values(*, session: Any) -> dict[str, str]:
+    """Template values from the bank rows a session adds to its books
+    (``root.bank_rows``): ``row1_date`` (ISO), ``row1_amount``,
+    ``row1_signed`` (``-9.99`` for a payment), ``row1_payee``, ``row2_...``."""
+    spec = session.root_spec
+    rows = spec.get("bank_rows") or []
+    if not rows or not spec.get("scenario"):
+        return {}
+    header = str(
+        load_manifest(spec["scenario"]).fixtures["bank_csv"]["header"]
+    ).split(",")
+    out: dict[str, str] = {}
+    for i, row in enumerate(rows, start=1):
+        cells = dict(zip(header, next(csv.reader([str(row)]))))
+        day = cells.get("date", "")
+        m = re.fullmatch(r"(\d{2})-(\d{2})-(\d{4})", day)
+        out[f"row{i}_date"] = (
+            f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else day
+        )
+        out[f"row{i}_amount"] = cells.get("amount", "")
+        sign = "+" if cells.get("type", "debit") == "credit" else "-"
+        out[f"row{i}_signed"] = sign + cells.get("amount", "").lstrip("+-")
+        out[f"row{i}_payee"] = cells.get("payee", "")
+    return out
+
+
+def derive_nodes_for_session(session: Any) -> dict[str, dict[str, str]]:
+    """``{node_id: {label, desc}}`` of one terminal session
+    (scenarios/sessions/), filled from the facts of its golden run."""
+    if not session.run_record_path.exists():
+        print(
+            f"  (skip session {session.id}: no run record at "
+            f"{session.run_record_path.name})",
+            file=sys.stderr,
+        )
+        return {}
+    facts = json.loads(session.run_record_path.read_text())["facts"]
+    values = {**session_row_values(session=session), **facts}
+    # Plain forms computed here, not stored in the run record (rewording
+    # never changes a fingerprint): the last part of a category path.
+    for key, value in facts.items():
+        if isinstance(value, str) and ":" in value and " " not in value:
+            values[f"{key}_leaf"] = value.rsplit(":", 1)[-1]
+    nodes: dict[str, dict[str, str]] = {}
+    for node_id, binding in (session.dag.get("node_bindings") or {}).items():
+        entry = {
+            key: fill(template=str(binding[key]), values=values)
+            for key in ("label", "desc")
+            if key in binding
+        }
+        if entry:
+            nodes[node_id] = entry
+    return nodes
+
+
+def derive(
+    manifests: list[Manifest], sessions: list[Any] | None = None
+) -> dict[str, Any]:
+    """The overlay of the labelling scenarios in *manifests* and of the
+    terminal sessions (all of them unless *sessions* is given)."""
+    from .session import all_sessions
+
     nodes: dict[str, dict[str, str]] = {}
     generated_from: dict[str, str] = {}
+    for session in all_sessions() if sessions is None else sessions:
+        s_nodes = derive_nodes_for_session(session)
+        if s_nodes:
+            nodes.update(s_nodes)
+            generated_from[f"session:{session.id}"] = (
+                session.run_record_path.name
+            )
     for m in manifests:
         m_nodes = derive_nodes_for(m)
         if not m_nodes:
@@ -133,9 +206,11 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
-    manifests = (
-        [load_manifest(args.scenario)] if args.scenario else all_manifests()
-    )
+    # The overlay is one file for everything: one scenario named on the
+    # command line still leaves the other scenarios' and sessions' nodes in.
+    manifests = all_manifests()
+    if args.scenario:
+        load_manifest(args.scenario)  # fail early on an unknown id
     overlay = derive(manifests)
     write_overlay(overlay)
     print(

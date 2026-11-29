@@ -1,0 +1,19 @@
+{
+  "markers": {
+    "csv_ekoplaza_4217_jan15": 1.08,
+    "csv_fietsenmaker_mar03": 1.08,
+    "csv_koffiehuis_640_jan16": 1.08,
+    "jrnl_tagged_entries": 46.36,
+    "lbl_ekoplaza_card_eur": 1.08,
+    "step__backlog": 1.08,
+    "step__pipeline": 46.36,
+    "step__tag_report": 59.61,
+    "tag_bank_row_bike": 20.58,
+    "tag_event_winter_market": 10.9,
+    "tag_events_file": 1.08,
+    "viz_tag_total": 59.61
+  },
+  "run_fingerprint": "b2a495a014465f3c",
+  "source": "nodes-only",
+  "total_duration": 70.04
+}

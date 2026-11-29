@@ -1,0 +1,36 @@
+{
+  "facts": {
+    "corrected_questions": [
+      "date"
+    ],
+    "label_account": "triodos",
+    "label_amount": "42.17",
+    "label_category": "groceries:ekoplaza",
+    "label_date": "2025-01-15T10:30:00",
+    "label_shop": "Ekoplaza",
+    "label_tax": "7.35",
+    "models": [
+      "priors",
+      "rapidocr-linear"
+    ],
+    "models_count": 2,
+    "models_text": "priors, rapidocr-linear",
+    "new_receipt_labelled": true,
+    "new_receipt_photo": "ekoplaza_card.jpg",
+    "receipts_learned_from": 42
+  },
+  "fingerprint": "a024dd1815c1d76c",
+  "gif_video": "ai1_train_and_suggest",
+  "session": "train_and_suggest",
+  "steps": [
+    {
+      "exit": 0,
+      "id": "train"
+    },
+    {
+      "exit": 0,
+      "id": "label"
+    }
+  ],
+  "title": "Teach the private AI, then let it fill in a receipt"
+}

@@ -1,0 +1,40 @@
+{
+  "facts": {
+    "ai_guess_group_1": "groceries:supermarket",
+    "groups_before": 2,
+    "learned_from_payments": 12,
+    "rule_1_category": "groceries:ekoplaza",
+    "rule_1_field": "payee",
+    "rule_1_op": "contains",
+    "rule_1_shop": "Ekoplaza",
+    "rule_2_category": "repairs:bike",
+    "rule_2_field": "payee",
+    "rule_2_op": "contains",
+    "rule_2_shop": "Fietsenmaker Spaak",
+    "rules_added": 2,
+    "rules_total": 5,
+    "uncategorised_before": 4
+  },
+  "fingerprint": "818ae92e7fcad030",
+  "gif_video": "c6_categorise",
+  "session": "categorise",
+  "steps": [
+    {
+      "exit": 0,
+      "id": "train"
+    },
+    {
+      "exit": 1,
+      "id": "check_before"
+    },
+    {
+      "exit": 0,
+      "id": "categorise"
+    },
+    {
+      "exit": 0,
+      "id": "check_after"
+    }
+  ],
+  "title": "Give every bank payment a rule"
+}

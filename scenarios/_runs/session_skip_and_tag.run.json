@@ -1,0 +1,23 @@
+{
+  "facts": {
+    "label_amount": "42.17",
+    "label_shop": "Ekoplaza",
+    "label_tags": [
+      "winter-market"
+    ],
+    "label_tags_text": "winter-market",
+    "labels": 1,
+    "photos": 2,
+    "skipped_photo_has_label": false
+  },
+  "fingerprint": "27d09919c13824bd",
+  "gif_video": "l13_skip_and_tag",
+  "session": "skip_and_tag",
+  "steps": [
+    {
+      "exit": 0,
+      "id": "label"
+    }
+  ],
+  "title": "Tag a receipt while answering, and put one aside"
+}

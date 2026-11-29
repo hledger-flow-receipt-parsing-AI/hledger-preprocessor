@@ -1,0 +1,65 @@
+{
+  "facts": {
+    "every_photo_back": true,
+    "journal_made_from_restored_books": true,
+    "labels_restored": 1,
+    "made_again_same_bytes": 2,
+    "originals_listed": 1,
+    "other_user": "sam",
+    "phone_files_looked_at": 4,
+    "phone_files_read": 1,
+    "photos_back_same_bytes": 3,
+    "photos_before": 3,
+    "photos_found_by_hash": 1,
+    "photos_listed": 3,
+    "photos_made_again": 2,
+    "placeholders_after_restore": 3,
+    "placeholders_at_the_end": 0,
+    "pushed": true,
+    "readable_names_in_repository": [
+      "README.md",
+      "users"
+    ],
+    "restored_files": 7,
+    "snapshot_files": 7,
+    "snapshots": 3,
+    "snapshots_alex": 1,
+    "snapshots_sam": 2,
+    "user": "alex",
+    "users": 2
+  },
+  "fingerprint": "a5168f88e723dbf3",
+  "gif_video": "b1_backup_restore",
+  "session": "backup_restore",
+  "steps": [
+    {
+      "exit": 0,
+      "id": "backup"
+    },
+    {
+      "exit": 0,
+      "id": "list"
+    },
+    {
+      "exit": 0,
+      "id": "lose"
+    },
+    {
+      "exit": 0,
+      "id": "clone"
+    },
+    {
+      "exit": 0,
+      "id": "restore"
+    },
+    {
+      "exit": 0,
+      "id": "pipeline"
+    },
+    {
+      "exit": 0,
+      "id": "relink"
+    }
+  ],
+  "title": "Back up the books, lose the laptop, get everything back"
+}

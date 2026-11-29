@@ -45,14 +45,25 @@ LAYER_COLOURS = {
     "categories": "#E8F5E9",
     "matching_cfg": "#FFF3E0",
     "start_journal": "#F3E5F5",
+    "tag_defs": "#FFFDE7",
     "csv_txn": "#E0F7FA",
+    "rules_tui": "#E0F2F1",
+    "cat_rules": "#B2DFDB",
+    "rule_check": "#E0F2F1",
     "receipt_img": "#FBE9E7",
+    "ai_history": "#EDE7F6",
+    "ai_models": "#D1C4E9",
     "receipt_lbl_before": "#FFF0F3",
     "receipt_lbl_tui": "#FCE4EC",
     "receipt_lbl_after": "#F8BBD0",
     "matching_out": "#FFF8E1",
+    "tags": "#FFF9C4",
     "journal_out": "#E8EAF6",
     "visualization": "#F3E5F5",
+    "backup": "#ECEFF1",
+    "backup_repo": "#CFD8DC",
+    "restore": "#E8F5E9",
+    "relink": "#C8E6C9",
 }
 
 LAYER_ORDER = [
@@ -64,14 +75,25 @@ LAYER_ORDER = [
     "categories",
     "matching_cfg",
     "start_journal",
+    "tag_defs",  # events and projects (tags.yaml)
     "csv_txn",
+    "rules_tui",  # the rules screen (--categorise-transactions)
+    "cat_rules",  # categorisation_rules.yaml
+    "rule_check",  # every payment fits exactly one rule
     "receipt_img",
+    "ai_history",  # receipts answered before: what the local AI learns from
+    "ai_models",  # models trained on this computer
     "receipt_lbl_before",
     "receipt_lbl_tui",
     "receipt_lbl_after",
     "matching_out",
+    "tags",  # purchases put in events, tagged, marked followable or not
     "journal_out",
     "visualization",
+    "backup",  # encrypted snapshot
+    "backup_repo",  # the repository several people push to
+    "restore",  # the books back on a new computer
+    "relink",  # the photos found again by their hash
 ]
 
 # Layers that belong to the "Configuration" parent group
@@ -197,6 +219,17 @@ def node_shape(layer_name: str) -> str:
         "matching_out": "diamond",
         "journal_out": "box",
         "visualization": "octagon",
+        "tag_defs": "note",
+        "rules_tui": "tab",
+        "cat_rules": "note",
+        "rule_check": "diamond",
+        "ai_history": "tab",
+        "ai_models": "component",
+        "tags": "note",
+        "backup": "cylinder",
+        "backup_repo": "cylinder",
+        "restore": "folder",
+        "relink": "folder",
     }
     return shapes.get(layer_name, "box")
 

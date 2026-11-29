@@ -10,7 +10,36 @@ generated_from:
   US-2b.3: us_2b_3.run.json
   US-2b.4: us_2b_4.run.json
   US-2b.5: us_2b_5.run.json
+  session:backup_restore: session_backup_restore.run.json
+  session:categorise: session_categorise.run.json
+  session:run_pipeline: session_run_pipeline.run.json
+  session:skip_and_tag: session_skip_and_tag.run.json
+  session:tag_backlog: session_tag_backlog.run.json
+  session:train_and_suggest: session_train_and_suggest.run.json
 nodes:
+  ai_history_receipts:
+    desc: 'What the computer learns from: the photos of 42 receipts and what was filled in for each'
+    label: '42 receipts
+
+      answered before'
+  ai_models_trained:
+    desc: Trained on this computer only (priors, rapidocr-linear); each was tested on receipts it had
+      not seen while learning, and is right often, not always
+    label: 'Trained here
+
+      2 models'
+  bk_repo:
+    desc: 'A private repository several people push to: alex has 1 version, sam has 2; without a passphrase
+      only names, times and sizes can be read'
+    label: 'Backup repository
+
+      2 people, 3 versions'
+  bk_snapshot:
+    desc: One encrypted file with the settings, the bank statement, the rules and the answers about each
+      receipt; the 3 photos are only listed, each with its fingerprint
+    label: 'Locked snapshot
+
+      7 files inside'
   csv_atm_gbp_11750:
     label: 'Triodos -117.50 EUR
 
@@ -23,6 +52,21 @@ nodes:
     label: 'Triodos -42.17 EUR
 
       2025-01-18 Ekoplaza'
+  csv_ekoplaza_mar:
+    desc: Two more card payments at Ekoplaza (2025-03-01 and 2025-03-08); no rule knows the shop yet
+    label: 'Triodos -18.30, -27.95
+
+      Ekoplaza'
+  csv_fietsenmaker_mar03:
+    desc: A card payment at Fietsenmaker Spaak; no rule knows the shop yet
+    label: 'Triodos -35.00 EUR
+
+      2025-03-03 Fietsenmaker Spaak'
+  csv_koffiehuis_640_jan16:
+    desc: A card payment at Koffiehuis De Boon, without a receipt
+    label: 'Triodos -6.40 EUR
+
+      2025-01-16 Koffiehuis'
   csv_return_5000:
     label: 'Triodos -50.00 EUR
 
@@ -31,6 +75,11 @@ nodes:
     label: 'Triodos -30.00 EUR
 
       2025-04-05 Restaurant De Kas'
+  csv_voorbeeld_winkel_feb:
+    desc: Two card payments at Voorbeeld Winkel (2025-02-20 and 2025-02-21), booked by their rule
+    label: 'Triodos -9.99, -4.50
+
+      Voorbeeld Winkel'
   img_atm_gbp:
     desc: 'Photo of a cash machine slip: £100 taken out'
     label: atm_london.jpg
@@ -40,12 +89,23 @@ nodes:
   img_ekoplaza_card:
     desc: Photo of the Ekoplaza receipt, paid by card
     label: ekoplaza_card.jpg
+  img_phone_folder:
+    desc: 'The phone''s own folder: the receipt photo under the phone''s name, between other pictures
+      and a video'
+    label: 'Phone folder
+
+      4 files'
   img_return_item:
     desc: Photo of a receipt with something bought and something brought back
     label: return_item.jpg
   img_split_dinner:
     desc: Photo of a restaurant receipt, paid partly by card and partly with cash
     label: split_dinner.jpg
+  jrnl_bank_after:
+    desc: 'The other side of every entry: what left the bank account, so 1000 became 908.34'
+    label: 'Bank account
+
+      908.34 EUR left'
   jrnl_coffee_cash:
     desc: You paid €5 for coffee with cash
     label: 'Expenses:Food:Coffee
@@ -56,6 +116,21 @@ nodes:
     label: 'Expenses:Groceries:Ekoplaza
 
       €42.17'
+  jrnl_groceries_supermarket:
+    desc: Both payments at Voorbeeld Winkel, booked by their rule as groceries
+    label: 'Expenses:Groceries:
+
+      Supermarket 14.49 EUR'
+  jrnl_repairs_bike_spaak:
+    desc: The payment at Fietsenmaker Spaak, booked by its rule as a bike repair
+    label: 'Expenses:Repairs:
+
+      Bike 35.00 EUR'
+  jrnl_tagged_entries:
+    desc: The books name the event or project of every tagged purchase, next to its kind of spending
+    label: 'Entries carry
+
+      what they were for'
   lbl_atm_100gbp:
     desc: 'Saved answers: your Triodos checking account paid €117.50 for £100 in cash (1 euro = 0.8511
       pounds). The cash went into your wallet. Cash machine fee: £0.'
@@ -77,12 +152,23 @@ nodes:
       €30 by card
 
       €20 with cash'
+  lbl_ekoplaza_ai:
+    desc: 'The answers after reading the guesses: Ekoplaza, groceries:ekoplaza, 42.17 EUR by card. The
+      date, hidden by a stain, was typed in; the other guesses were right'
+    label: 'ekoplaza_card
+
+      42.17 EUR, date typed in'
   lbl_ekoplaza_card_eur:
     desc: 'Saved answers: €42.17 for groceries at Ekoplaza on 15 January 2025, paid by card from your
       Triodos checking account'
     label: 'ekoplaza_card
 
       €42.17 by card'
+  lbl_ekoplaza_tagged:
+    desc: 'The answers of the receipt, with what it was for: winter-market'
+    label: 'ekoplaza_card
+
+      42.17 EUR, winter-market'
   lbl_return_item:
     desc: 'Saved answers: €75 paid by card for clothing on 1 March 2025, €25 back for a returned item,
       so you spent €50'
@@ -101,9 +187,19 @@ nodes:
     label: 'coffee_cash
 
       (no answers yet)'
+  nolbl_coffee_skipped:
+    desc: 'A receipt that was skipped: it has no answers and comes back the next time'
+    label: 'coffee receipt
+
+      put aside for later'
   nolbl_dinner_split:
     desc: No answers are saved yet for the split_dinner receipt
     label: 'split_dinner
+
+      (no answers yet)'
+  nolbl_ekoplaza_ai:
+    desc: 'A new receipt photo with a stain over its date: nothing has been answered about it'
+    label: 'ekoplaza_card
 
       (no answers yet)'
   nolbl_ekoplaza_card_eur:
@@ -116,3 +212,78 @@ nodes:
     label: 'return_item
 
       (no answers yet)'
+  rs_books:
+    desc: 7 files are back where they were; each of the 3 photos is a small stand-in picture that knows
+      the fingerprint of the photo it waits for
+    label: 'Books restored
+
+      3 stand-in photos'
+  rs_books_work:
+    desc: The receipt was answered already, so the pipeline builds the accounts from the answers, not
+      from the picture
+    label: 'Bookkeeping runs
+
+      without the photos'
+  rs_photos_back:
+    desc: The original was recognised by its fingerprint among 4 files; the turned and the cut-out version
+      were made again from it, byte for byte as before
+    label: '3 photos back: 1 found,
+
+      2 made again'
+  rule_ekoplaza:
+    desc: The group is every payment whose payee contains 'Ekoplaza'; the AI guessed groceries:supermarket,
+      the category assigned on the screen is groceries:ekoplaza
+    label: 'Ekoplaza
+
+      → ekoplaza'
+  rule_fietsenmaker:
+    desc: 'Rule made on the rules screen: payee contains ''Fietsenmaker Spaak'' is booked as repairs:bike'
+    label: 'Fietsenmaker Spaak
+
+      → bike'
+  rules_one_each:
+    desc: 'The check after: with all 5 rules, every payment fits exactly one, whatever their order'
+    label: 'Every payment
+
+      exactly one rule'
+  rules_screen:
+    desc: The payments that fit no rule, in 2 groups (same payee), each with a drafted rule and a category
+      the AI guesses
+    label: 'Rules screen
+
+      4 payments, no rule'
+  tag_bank_row_bike:
+    desc: 'The payment at Fietsenmaker Spaak: cargo-bike, commute, bike-weekend; marked as a payment others
+      cannot follow'
+    label: 'Bike repair: 3 tags,
+
+      not seen by others'
+  tag_event_winter_market:
+    desc: The Ekoplaza receipt and the coffee fall in the days of winter-market; one key put each of them
+      in it
+    label: 'In winter-market:
+
+      receipt and coffee'
+  tag_events_file:
+    desc: 'Events and projects are described once: winter-market has days, the project cargo-bike has
+      none'
+    label: 'winter-market
+
+      2025-01-14 to 2025-01-16'
+  tui_ekoplaza_ai:
+    desc: Every question starts with the computer's guess and how sure it is; what it could not read gets
+      no guess
+    label: 'Questions arrive
+
+      with a guess'
+  tui_ekoplaza_tagged:
+    desc: 'While the questions of the receipt are answered, a small window takes what the purchase was
+      for: winter-market'
+    label: 'Answer questions,
+
+      say what it was for'
+  viz_tag_total:
+    desc: 'hledger adds up every purchase of winter-market, whatever its kind of spending: 48.57 EUR'
+    label: 'winter-market
+
+      48.57 EUR in all'

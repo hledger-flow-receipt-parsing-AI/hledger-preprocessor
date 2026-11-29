@@ -10,7 +10,10 @@ recorded terminal stream:
   (tui-image-labeller, ``TUI_LABELLER_FOCUS_MARKERS=1``) every time the focused
   question changes.  This is the receipt-highlight timeline;
 * ``ESC ] 9999 ; hp-drv=<question_id> BEL`` — the driver's fallback for an
-  uninstrumented TUI (approximate: emitted when the driver starts typing).
+  uninstrumented TUI (approximate: emitted when the driver starts typing);
+* ``ESC ] 9999 ; hp-step=<step_id> BEL`` — a step of a terminal session
+  starts (gifs/automation/session_driver.py); it becomes the marker
+  ``step__<step_id>``, the caption timeline of the session's video.
 
 Rendered time: agg caps every inter-event gap at ``--idle-time-limit`` (the
 same value asciinema recorded with) and appends a last-frame hold, so
@@ -41,6 +44,7 @@ NODE_RE = re.compile(r"@@NODE:(\w+)@@")
 HIDDEN_NODE_RE = re.compile(r"\x1b\]9999;hp-node=(\w+)\x07")
 FOCUS_RE = re.compile(r"\x1b\]9999;hp-focus=(\w+)\x07")
 DRIVER_RE = re.compile(r"\x1b\]9999;hp-drv=(\w+)\x07")
+STEP_RE = re.compile(r"\x1b\]9999;hp-step=(\w+)\x07")
 
 # agg's default --last-frame-duration.
 DEFAULT_LAST_FRAME_HOLD = 3.0
@@ -127,6 +131,7 @@ def extract_markers(
     for regex, target, prefix in (
         (NODE_RE, markers, ""),
         (HIDDEN_NODE_RE, markers, ""),
+        (STEP_RE, markers, "step__"),
         (FOCUS_RE, focus, f"{tui_node}__"),
         (DRIVER_RE, driver, f"{tui_node}__"),
     ):
@@ -213,7 +218,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--cast", required=True, type=Path)
     parser.add_argument("--gif", required=True, type=Path)
-    parser.add_argument("--tui-node", required=True, help="e.g. tui_atm_100gbp")
+    parser.add_argument(
+        "--tui-node",
+        default="tui",
+        help="e.g. tui_atm_100gbp (prefix of the question markers)",
+    )
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--idle-limit", type=float, default=None)
     parser.add_argument(

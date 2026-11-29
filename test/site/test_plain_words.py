@@ -93,7 +93,14 @@ def test_rewrite_is_idempotent_and_never_doubles_words() -> None:
 
 
 def _pages(site: Path) -> list[Path]:
-    return [site / "index.html"] + sorted((site / "stories").glob("*.html"))
+    """The landing page, every story page and every route page."""
+    routes = sorted((site / "flows").glob("*.html"))
+    assert routes, "the site has no route pages"
+    return (
+        [site / "index.html"]
+        + sorted((site / "stories").glob("*.html"))
+        + routes
+    )
 
 
 def _shown(page: Path) -> list[str]:
