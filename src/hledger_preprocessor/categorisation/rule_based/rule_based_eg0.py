@@ -13,8 +13,8 @@ from hledger_core.categorisation.rules import (
     RuleStore,
     RuleStoreError,
     Verdict,
-    verdict,
 )
+from hledger_core.categorisation.rules.fast import RuleMatcher
 from typeguard import typechecked
 
 from hledger_preprocessor.categorisation.MultipleMatchError import (
@@ -67,6 +67,10 @@ class RuleBasedModel:
         category_namespace: CategoryNamespace | None = None,
     ) -> None:
         self.store: RuleStore = store if store is not None else RuleStore()
+        # The pipeline asks for every row: the matcher gives the answers
+        # of matching_rules in a fraction of the time, and follows rules
+        # added to the store later.
+        self._matcher = RuleMatcher(store=self.store)
         if category_namespace is not None:
             missing = unknown_targets(
                 rules=self.store.rules, category_namespace=category_namespace
@@ -92,9 +96,8 @@ class RuleBasedModel:
 
     @typechecked
     def verdict(self, *, transaction: GenericCsvTransaction) -> Verdict:
-        return verdict(
-            store=self.store, row=RowView.from_transaction(transaction)
-        )
+        row = RowView.from_transaction(transaction)
+        return Verdict(row=row, matches=self._matcher.matches(row=row))
 
     @typechecked
     def classify(

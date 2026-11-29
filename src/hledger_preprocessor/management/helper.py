@@ -106,13 +106,18 @@ def preprocess_asset_csvs(
     # account_configs.extend(config.accounts)
     for asset_account_config in config.get_account_configs_without_csv():
         # for asset_account_config in config.asset_accounts:
+        abs_csv_filepath: str = asset_account_config.get_abs_csv_filepath(
+            dir_paths_config=config.dir_paths
+        )
+        if not os.path.isfile(abs_csv_filepath):
+            # No receipt paid from this account (yet), so no CSV was
+            # written for it: there is nothing of it to preprocess.
+            continue
         transactions_per_year_per_account: Dict[int, List[Transaction]] = (
             load_csv_transactions_from_file_per_year(
                 config=config,
                 labelled_receipts=labelled_receipts,
-                abs_csv_filepath=asset_account_config.get_abs_csv_filepath(
-                    dir_paths_config=config.dir_paths
-                ),
+                abs_csv_filepath=abs_csv_filepath,
                 account_config=asset_account_config,
                 csv_encoding=config.csv_encoding,
             )

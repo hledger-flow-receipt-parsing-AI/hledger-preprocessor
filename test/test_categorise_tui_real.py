@@ -112,3 +112,77 @@ def test_one_rule_from_the_terminal(temp_finance_root, tmp_path: Path) -> None:
     )
     assert check.returncode == 0, check.stdout[-2000:] + check.stderr[-2000:]
     assert "exactly one rule" in check.stdout
+
+
+def test_the_red_banner_and_an_and_condition_in_a_real_terminal(
+    temp_finance_root, tmp_path: Path
+) -> None:
+    """↓ goes into the rows, → puts one in group 2 and ← back.  A rule
+    that reaches into a row another rule covers gets the red
+    NOT ONE-HOT banner with both ways out; Alt+g asks a category for the
+    other rule's rows (Esc stops asking); an ``and`` condition (Alt+i)
+    narrows the rule back to one-hot.  Esc quits without saving."""
+    pyte = pytest.importorskip("pyte")
+    root = _root(temp_finance_root, tmp_path)
+    before = (root / "categorisation_rules.yaml").read_text()
+    command = (
+        f"cd {root} && {sys.executable} -m hledger_preprocessor"
+        " --config config.yaml --categorise-transactions"
+    )
+    child = pexpect.spawn(
+        "bash",
+        ["-c", command],
+        env=_env(tmp_path),
+        dimensions=(40, 120),
+        timeout=60,
+    )
+    screen = pyte.Screen(120, 40)
+    stream = pyte.ByteStream(screen)
+
+    def wait_for(text: str, timeout: float = 30) -> str:
+        """Feed the terminal output to the screen until *text* is on it."""
+        import time
+
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                stream.feed(child.read_nonblocking(65536, timeout=0.5))
+            except pexpect.TIMEOUT:
+                pass
+            shown = "\n".join(screen.display)
+            if text in shown:
+                return shown
+        raise AssertionError(f"{text!r} not on screen:\n" + shown)
+
+    try:
+        wait_for("Takes 2 uncategorised row(s)", timeout=60)
+        child.send("\x1b[B")  # ↓: from the category into the rows
+        child.send("\x1b[C")  # →: the first row to group 2
+        shown = wait_for("Moved to group 2 of 2")
+        assert "Takes 1 uncategorised row(s), group 1 of 2" in shown
+        child.send("\x1b[D")  # ←: back, one group again
+        wait_for("All rows are in one group again.")
+        child.send("\x1b[Z")  # Shift+Tab: from the rows to the category
+        child.send("\x1b[Z")  # Shift+Tab: to the rule
+        wait_for("Rule:     expense where")
+        child.send("\x7f" * len("Voorbeeld Winkel") + "e")
+        shown = wait_for("NOT ONE-HOT")
+        assert "1 row(s) would get 2 rules" in shown
+        assert "Other rule #1 expense where text contains 'ekoplaza'" in shown
+        assert "Alt+w: the white rows" in shown
+        assert "Alt+y: the white-yellow rows" in shown
+        assert "this rule: payee 'Ekoplaza' contains 'e'" in shown
+        child.send("\x1bg")  # Alt+g: another category for rule #1's rows
+        wait_for("Category for #1")
+        child.send("\x1b")  # Esc stops asking
+        wait_for("Alt+g: give the rows of #1")
+        child.send("\x1bi")  # Alt+i: an 'and' condition
+        wait_for("and ‹text› ‹contains›")
+        child.send("pas")
+        shown = wait_for("✓ one-hot")
+        assert "NOT ONE-HOT" not in shown
+        child.send("\x1b")  # Esc quits
+        child.expect(pexpect.EOF, timeout=30)
+    finally:
+        child.close()
+    assert (root / "categorisation_rules.yaml").read_text() == before

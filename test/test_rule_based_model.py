@@ -10,6 +10,7 @@ from hledger_core.categorisation.rules import (
     Rule,
     RuleStore,
     RuleStoreError,
+    matching,
 )
 
 from hledger_preprocessor.categorisation.Categories import CategoryNamespace
@@ -133,6 +134,43 @@ class TestClassify:
     def test_old_name_still_works(self):
         assert ExampleRuleBasedModel is RuleBasedModel
         assert RuleBasedModel.name == "ExampleRuleBasedModel"
+
+    def test_a_rule_added_to_the_store_later_counts(self):
+        store = RuleStore()
+        model = RuleBasedModel(store=store)
+        with pytest.raises(UncategorisedTransactionError):
+            model.classify(transaction=_txn(), category_namespace=NAMESPACE)
+        store.add(rule=_rule(0, "voorbeeld", "groceries:voorbeeld"))
+        assert (
+            model.classify(transaction=_txn(), category_namespace=NAMESPACE)
+            == "groceries:voorbeeld"
+        )
+
+    def test_the_slow_check_is_not_needed(self, monkeypatch):
+        """The pipeline asks this for every row: with hundreds of rules
+        the full (type-checked) check of every rule took a minute; the
+        plain checks of the matcher answer for every known op."""
+        rules = [
+            _rule(n, f"niemand{n}", "groceries:bakker") for n in range(2, 42)
+        ]
+        model = RuleBasedModel(
+            store=RuleStore(
+                rules=rules + [_rule(1, "voorbeeld", "groceries:voorbeeld")]
+            )
+        )
+        calls = []
+        real = matching.condition_holds
+
+        def counted(*, condition, row):
+            calls.append(condition)
+            return real(condition=condition, row=row)
+
+        monkeypatch.setattr(matching, "condition_holds", counted)
+
+        result = model.verdict(transaction=_txn())
+
+        assert [rule.id for rule in result.matches] == [1]
+        assert calls == []
 
 
 class TestValidation:
