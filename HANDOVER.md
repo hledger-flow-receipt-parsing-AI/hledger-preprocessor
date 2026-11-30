@@ -26,8 +26,9 @@ Working tree only (branch `story-animations`, nothing committed or pushed).
   now (the old `-42.17,debit` was booked as income by the real pipeline) and
   the opening journal uses the account the import uses; all six labelling
   goldens and videos were regenerated with the current labeller.
-- **To publish**: the new videos are local (gitignored); upload them with
-  `gifs/scripts/publish_media.sh` and push/merge so the deploy job runs.
+- **To publish** (since 2026-11-30): the videos a story shows are committed
+  (`gifs/scripts/publish_media.sh` stages them with `git add -f`); a push to
+  `main` deploys the site, which no longer waits for the test job.
 
 ## TL;DR
 
@@ -108,9 +109,9 @@ gifs/scripts/record_scenario.sh US-2b.3 # video + sidecars for that story
 pytest test/scenarios -q                # guards
 ```
 
-Commit goldens, overlay, sidecars and receipt assets. Videos stay gitignored;
-`gifs/scripts/publish_media.sh --dry-run` shows what the `site-media` release
-would receive (needs `gh` auth; ask before uploading).
+Commit goldens, overlay, sidecars and receipt assets, and the videos the site
+shows: `gifs/scripts/publish_media.sh` stages them (`git add -f`; all other
+videos stay gitignored).
 
 ## Gotchas
 
@@ -137,5 +138,4 @@ would receive (needs `gh` auth; ask before uploading).
 
 - Real journal segments (run the pipeline on the recorded run instead of
   omitting the segment); matching demos (US-3.x) consuming the TUI labels.
-- Upload the new videos with `publish_media.sh` and verify the live site.
-- Optional: CI job that records under xvfb and uploads to the release.
+- Optional: CI job that records under xvfb.

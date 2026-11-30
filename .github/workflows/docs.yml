@@ -61,8 +61,11 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/ci/gpt4all_stub
         run: python -m pytest
 
+  # The site is built from committed files only (story data, golden run
+  # records, marker sidecars, receipt pictures and the demo videos), not from
+  # the program, so it does not wait for the test job: the site stays current
+  # while the tests are red for reasons outside the site.
   site:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,15 +76,19 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install pyyaml
-          sudo apt-get install -y plantuml || true
+          # generate_site.py and its animation/scenario helpers import
+          # typeguard; without it the site job fails on import.  ffmpeg
+          # makes the stills the route pages show before a clip is played.
+          pip install pyyaml typeguard
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg plantuml || true
 
-      # Demo videos are hosted as assets on the GitHub Release tagged
-      # "site-media" (generated locally, uploaded there) — not built in CI.
+      # The demo videos the site shows are committed under gifs/*/output
+      # (recorded locally, staged with gifs/scripts/publish_media.sh); the
+      # generator copies them into the site.  Not recorded in CI.
       - name: Generate site
         run: |
-          python user_stories/dag/generate_site.py --output site/ \
-            --media-base-url "https://github.com/${{ github.repository }}/releases/download/site-media"
+          python user_stories/dag/generate_site.py --output site/
 
       - uses: actions/upload-pages-artifact@v3
         with:

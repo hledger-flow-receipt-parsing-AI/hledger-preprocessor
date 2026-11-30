@@ -66,8 +66,9 @@ The golden run record (`scenarios/_runs/<slug>.run.json`) carries a
 fingerprint of the run it recorded. `test/scenarios/test_media_sync.py` fails
 when they differ, so: **code or manifest change → `scenarios/regenerate.sh` →
 `gifs/scripts/record_scenario.sh <id>` → commit goldens, overlay, sidecars,
-receipt assets.** Videos/GIFs/casts are gitignored and uploaded with
-`gifs/scripts/publish_media.sh` (asks before touching the release).
+receipt assets.** Videos/GIFs/casts are gitignored; the videos a story
+shows are committed all the same (`gifs/scripts/publish_media.sh` stages
+them with `git add -f`) and the deploy job copies them into the site.
 
 ## Terminal sessions (rules screen, tag backlog, backup, pipeline, private AI)
 

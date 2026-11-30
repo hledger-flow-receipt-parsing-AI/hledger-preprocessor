@@ -132,8 +132,8 @@ python -m gifs.automation.receipt_renderer --all
 # site
 ./build_userstories.sh --site --serve
 
-# publish the referenced videos to the `site-media` release (needs gh)
-gifs/scripts/publish_media.sh --dry-run
+# stage the videos the site shows for git (then commit and push them)
+gifs/scripts/publish_media.sh
 ```
 
 Runs are headless (`MPLBACKEND=Agg`, `HLEDGER_PREPROCESSOR_HEADLESS=1`) and
